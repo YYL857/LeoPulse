@@ -354,50 +354,53 @@
   .island.open{animation:islandPop .34s cubic-bezier(.2,.9,.25,1.05);}
   @keyframes islandPop{0%{transform:translateX(-50%) scale(.96);} 100%{transform:translateX(-50%) scale(1);}}
 
-  /* ================= Liquid Glass v2：流动极光 + 折射边 + 镜面扫光 ================= */
-  .fluid{position:absolute; inset:-35%; pointer-events:none; filter:blur(16px) saturate(145%); z-index:0;}
+  /* ================= Liquid Glass v2：流动极光 + 折射边（无扫光带） ================= */
+  :root{
+    --fl1:64,225,168; --fl2:70,146,255; --fl3:214,255,240;
+  }
+  .fluid{position:absolute; inset:-48%; pointer-events:none; filter:blur(17px) saturate(150%); z-index:0;}
   .fluid b{position:absolute; display:block; will-change:transform, border-radius;}
   .fluid .f1{
-    width:60%; height:78%; left:34%; top:6%;
-    background:radial-gradient(closest-side, rgba(64,225,168,.92), rgba(64,225,168,0) 72%);
+    width:62%; height:80%; left:32%; top:4%;
+    background:radial-gradient(closest-side, rgba(var(--fl1),.92), rgba(var(--fl1),0) 72%);
     border-radius:58% 42% 64% 36% / 46% 58% 42% 54%;
-    animation:blobA 11s ease-in-out infinite alternate;
+    animation:blobA 10s ease-in-out infinite alternate;
   }
   .fluid .f2{
-    width:54%; height:70%; left:52%; top:-10%;
-    background:radial-gradient(closest-side, rgba(70,146,255,.62), rgba(70,146,255,0) 72%);
+    width:56%; height:72%; left:50%; top:-12%;
+    background:radial-gradient(closest-side, rgba(var(--fl2),.60), rgba(var(--fl2),0) 72%);
     border-radius:44% 56% 38% 62% / 60% 42% 58% 40%;
-    animation:blobB 14s ease-in-out infinite alternate;
+    animation:blobB 13s ease-in-out infinite alternate;
   }
   .fluid .f3{
-    width:46%; height:58%; left:22%; top:46%;
-    background:radial-gradient(closest-side, rgba(214,255,240,.42), rgba(214,255,240,0) 72%);
+    width:48%; height:60%; left:20%; top:44%;
+    background:radial-gradient(closest-side, rgba(var(--fl3),.40), rgba(var(--fl3),0) 72%);
     border-radius:66% 34% 52% 48% / 38% 62% 38% 62%;
-    animation:blobC 9s ease-in-out infinite alternate;
+    animation:blobC 8s ease-in-out infinite alternate;
   }
   @keyframes blobA{
-    0%  {transform:translate3d(-8%,-5%,0) rotate(0deg)   scale(1,1);      border-radius:58% 42% 64% 36% / 46% 58% 42% 54%;}
-    50% {transform:translate3d(9%,7%,0)   rotate(42deg)  scale(1.2,.9);   border-radius:40% 60% 34% 66% / 62% 40% 60% 38%;}
-    100%{transform:translate3d(-3%,11%,0) rotate(-28deg) scale(.95,1.18); border-radius:66% 34% 56% 44% / 38% 62% 38% 62%;}
+    0%  {transform:translate3d(-18%,-12%,0) rotate(0deg)   scale(1,1);       border-radius:58% 42% 64% 36% / 46% 58% 42% 54%;}
+    50% {transform:translate3d(20%,16%,0)   rotate(58deg)  scale(1.36,.8);   border-radius:38% 62% 32% 68% / 66% 36% 64% 34%;}
+    100%{transform:translate3d(-9%,24%,0)   rotate(-40deg) scale(.86,1.32);  border-radius:68% 32% 58% 42% / 36% 64% 36% 64%;}
   }
   @keyframes blobB{
-    0%  {transform:translate3d(6%,8%,0)   rotate(0deg)   scale(1.05,1);   border-radius:44% 56% 38% 62% / 60% 42% 58% 40%;}
-    50% {transform:translate3d(-10%,3%,0) rotate(-36deg) scale(.9,1.22);  border-radius:62% 38% 60% 40% / 42% 58% 44% 56%;}
-    100%{transform:translate3d(4%,-8%,0)  rotate(24deg)  scale(1.16,.92); border-radius:36% 64% 46% 54% / 58% 44% 56% 42%;}
+    0%  {transform:translate3d(14%,18%,0)   rotate(0deg)   scale(1.08,1);    border-radius:44% 56% 38% 62% / 60% 42% 58% 40%;}
+    50% {transform:translate3d(-22%,6%,0)   rotate(-56deg) scale(.8,1.42);   border-radius:64% 36% 62% 38% / 40% 60% 42% 58%;}
+    100%{transform:translate3d(11%,-19%,0)  rotate(36deg)  scale(1.32,.8);   border-radius:34% 66% 44% 56% / 60% 42% 58% 40%;}
   }
   @keyframes blobC{
-    0%  {transform:translate3d(-6%,6%,0)  rotate(0deg)   scale(1);}
-    50% {transform:translate3d(10%,-8%,0) rotate(30deg)  scale(1.2,.88);}
-    100%{transform:translate3d(2%,10%,0)  rotate(-20deg) scale(.92,1.14);}
+    0%  {transform:translate3d(-15%,12%,0)  rotate(0deg)   scale(1);}
+    50% {transform:translate3d(23%,-17%,0)  rotate(46deg)  scale(1.38,.8);}
+    100%{transform:translate3d(5%,23%,0)    rotate(-32deg) scale(.82,1.32);}
   }
-  .fluid-island{filter:blur(11px) saturate(150%); inset:-45%;}
+  .fluid-island{filter:blur(11px) saturate(150%); inset:-55%;}
 
   /* 实时活动卡：真·液态玻璃 */
   .live-card{
     border:1px solid transparent;
     background:
       linear-gradient(rgba(9,13,14,.74), rgba(9,13,14,.74)) padding-box,
-      linear-gradient(135deg, rgba(255,255,255,.42) 0%, rgba(255,255,255,.06) 32%, rgba(64,225,168,.22) 68%, rgba(255,255,255,.28) 100%) border-box;
+      linear-gradient(135deg, rgba(255,255,255,.42) 0%, rgba(255,255,255,.06) 32%, rgba(var(--fl1),.30) 68%, rgba(255,255,255,.28) 100%) border-box;
     -webkit-backdrop-filter:blur(26px) saturate(160%);
             backdrop-filter:blur(26px) saturate(160%);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.16), inset 0 -1px 0 rgba(0,0,0,.5), 0 22px 38px -22px rgba(0,0,0,.92);
@@ -405,16 +408,10 @@
   }
   .live-card .lc-glow{display:none;}
   .live-card .lc-top, .live-card .lc-main, .live-card .lc-sub{z-index:2;}
-  .live-card .sheen{
-    position:absolute; inset:-60% -80%; z-index:1; pointer-events:none; mix-blend-mode:screen;
-    background:linear-gradient(104deg, transparent 40%, rgba(255,255,255,.10) 46%, rgba(255,255,255,.34) 50%, rgba(255,255,255,.10) 54%, transparent 60%);
-    animation:sheen 6.8s cubic-bezier(.42,0,.2,1) infinite;
-  }
-  @keyframes sheen{0%,52%{transform:translateX(-62%) rotate(0deg);} 86%,100%{transform:translateX(62%) rotate(0deg);}}
   .live-card .spec{
     position:absolute; inset:0; z-index:3; pointer-events:none; border-radius:22px; mix-blend-mode:screen;
     opacity:var(--spec-o,0); transition:opacity .25s;
-    background:radial-gradient(130px circle at var(--mx,70%) var(--my,28%), rgba(255,255,255,.22), transparent 62%);
+    background:radial-gradient(130px circle at var(--mx,70%) var(--my,28%), rgba(255,255,255,.2), transparent 62%);
   }
   .live-card.pop{animation:glassPop .62s cubic-bezier(.2,.9,.25,1.15);}
   @keyframes glassPop{
@@ -436,11 +433,6 @@
     animation:notifIn .58s cubic-bezier(.18,.9,.24,1.1) both, notifFloat 5.5s ease-in-out .6s infinite alternate;
   }
   .notif > *{position:relative; z-index:2;}
-  .notif .sheen{
-    position:absolute; inset:-70% -90%; z-index:1; pointer-events:none; mix-blend-mode:screen;
-    background:linear-gradient(102deg, transparent 42%, rgba(255,255,255,.08) 47%, rgba(255,255,255,.24) 50%, rgba(255,255,255,.08) 53%, transparent 58%);
-    animation:sheen 7.4s cubic-bezier(.42,0,.2,1) infinite;
-  }
   @keyframes notifIn{0%{opacity:0; transform:translateY(-18px) scale(.94);} 100%{opacity:1; transform:none;}}
   @keyframes notifFloat{0%{transform:translateY(0);} 100%{transform:translateY(-2.5px);}}
   .notif .ntime{animation:none; color:rgba(255,255,255,.5);}
@@ -553,7 +545,6 @@
         <div class="live-wrap" id="liveWrap">
           <div class="live-card" id="liveCard">
             <div class="fluid fluid-card"><b class="f1"></b><b class="f2"></b><b class="f3"></b></div>
-            <div class="sheen"></div>
             <div class="spec"></div>
             <div class="lc-top">
               <span class="lc-brand"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2.6 17.6C6.8 15.2 10 11.6 12.2 6.4c.3-.7 1.3-.7 1.6 0 1 2.3 2.5 4.2 4.3 5.7-2.6 1.8-6 3.2-10.2 4.4-1.9.5-3.9.8-5.3 1.1Z"/></svg>RemoteShell</span>
@@ -672,6 +663,14 @@ const META = {
   failed:         { label:'任务中断', color:'#C7423B', icon:'failed',          stamp:'INTERRUPTED',    detail:'调用工具超时，任务中断',            hold:'重试任务' },
   done:           { label:'已完成',   color:'#2F8F4E', icon:'done',            stamp:'COMPLETED',      detail:'周报已生成，共 3 页',               hold:'完成 · 移除活动' }
 };
+/* 液态玻璃流体配色：随任务状态整体换色 */
+const FLUID = {
+  running:        ['64,225,168', '54,160,255', '214,255,240'],
+  waitingReply:   ['255,188,72', '255,106,58', '255,236,200'],
+  waitingApproval:['170,132,255', '72,110,255', '255,206,244'],
+  failed:         ['255,96,88', '255,138,54', '255,204,196'],
+  done:           ['98,232,140', '40,200,190', '224,255,232']
+};
 const state = { title:'整理本周工作周报', detail:META.running.detail, status:'running', startedAt:Date.now(), waitingSince:null, active:true, reply:'', tab:'app' };
 
 const $ = id => document.getElementById(id);
@@ -695,6 +694,10 @@ function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').rep
 function renderApp(){
   const m = META[state.status];
   document.documentElement.style.setProperty('--tint', m.color);
+  const f = FLUID[state.status];
+  document.documentElement.style.setProperty('--fl1', f[0]);
+  document.documentElement.style.setProperty('--fl2', f[1]);
+  document.documentElement.style.setProperty('--fl3', f[2]);
   $('stLabel').textContent = m.label;
   $('stStamp').textContent = m.stamp;
   $('appTitle').textContent = state.title;
@@ -778,7 +781,6 @@ function renderLock(){
   }
   $('notifWrap').innerHTML = n ? `
     <div class="notif">
-      <div class="sheen"></div>
       <span class="appicon">${FIN}</span>
       <div class="ntext">
         <div class="ntitle">${n.title}</div>
