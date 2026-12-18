@@ -284,10 +284,11 @@
   }
 
   /* ================= Brand mark (original pixel dragon) ================= */
-  .pixmark{display:inline-block; width:27px; height:21px; color:#E23A22; flex:0 0 auto; filter:drop-shadow(0 1px 2px rgba(226,58,34,.25));}
+  .pixmark{display:inline-block; width:31px; aspect-ratio:39/28; height:auto; color:#E0230E; flex:0 0 auto; filter:drop-shadow(0 1px 2px rgba(224,35,14,.28));}
   .pixmark svg{width:100%; height:100%; display:block;}
-  .panel .p-brand .pixmark{width:31px; height:24px;}
-  .notif .appicon{background:#101B2C; color:#F03A24;}
+  .panel .p-brand .pixmark{width:37px;}
+  .notif .appicon{background:#151E30; color:#E0230E;}
+  .notif .appicon svg{width:31px; height:auto;}
 
   /* ================= Motion layer ================= */
   .island{background:#0a0c0d !important;}
@@ -525,18 +526,35 @@ function icon(name, sw){
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(sw||2)+'" stroke-linecap="round" stroke-linejoin="round">'+PATHS[name]+'</svg>';
 }
 /* 原创像素龙徽：14×11 点阵，暗底红龙，不借用 Sharkode 的鲨鳍标 */
-const PIX_ROWS = [
-  '..........####',
-  '.........#####',
-  '......####.###',
-  '...###########',
-  '.#############',
-  '##############',
-  '####..######..',
-  '###....####...',
-  '.##.....###...',
-  '..#.....#..#..',
-  '.......##.....'
+const PIX_COLS = 39, PIX_ROWS = [
+  '...................#####...............',
+  '...............###########.............',
+  '............################...........',
+  '..........###################..........',
+  '........#########..############........',
+  '......######......################.....',
+  '......####.....########....##########..',
+  '....#####.....##########.....######....',
+  '....####..........####################.',
+  '...###.......#########################.',
+  '...##......############################',
+  '..#......##############################',
+  '.#......###############################',
+  '......#####################.##.########',
+  '.....#######......#########.##.#..####.',
+  '....######......##########..#......###.',
+  '...######.........########..........##.',
+  '...####.........###########.........#..',
+  '.####..........############............',
+  '###..........########...###............',
+  '##.........########....................',
+  '#........########......................',
+  '.......#########........####...........',
+  '......#######..........#####...........',
+  '.....................##########........',
+  '..................########.####........',
+  '.............#########.....###.........',
+  '............#######....................'
 ];
 function pixMarkSVG(){
   let rects = '';
@@ -545,7 +563,7 @@ function pixMarkSVG(){
       if (row[x] === '#') rects += `<rect x="${x}" y="${y}" width="1.02" height="1.02"/>`;
     }
   });
-  return `<svg viewBox="0 0 14 11" fill="currentColor" shape-rendering="crispEdges">${rects}</svg>`;
+  return `<svg viewBox="0 0 39 28" fill="currentColor" shape-rendering="crispEdges">${rects}</svg>`;
 }
 const FIN = pixMarkSVG();
 document.querySelectorAll('.js-mark').forEach(el => el.innerHTML = pixMarkSVG());
