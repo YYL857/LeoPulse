@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RemoteShell · iPhone 壳子预览</title>
+<style>
+  :root{
+    --paper:#F1EFE9; --paper-2:#FAF9F5; --ink:#141410;
+    --ink-2:rgba(20,20,16,.62); --ink-3:rgba(20,20,16,.4); --line:rgba(20,20,16,.1);
+    --running:#2E9E86; --reply:#C28A1C; --approval:#7A5BD6; --done:#2F8F4E; --failed:#C7423B;
+    --tint:#2E9E86;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0;}
+  body{
+    min-height:100vh; color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",sans-serif;
+    display:flex; align-items:center; justify-content:center; padding:36px 20px;
+    background-color:var(--paper);
+    background-image:
+      linear-gradient(rgba(20,20,16,.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(20,20,16,.035) 1px, transparent 1px);
+    background-size:32px 32px;
+  }
+  .stage{display:flex; gap:64px; align-items:center; flex-wrap:wrap; justify-content:center; width:100%; max-width:1120px;}
+
+  /* ================= Phone ================= */
+  .device{
+    width:390px; aspect-ratio:390/844; max-width:92vw; flex:0 0 auto;
+    border-radius:58px; padding:10px; position:relative;
+    background:linear-gradient(145deg,#3d4147 0%,#17191c 40%,#0a0b0d 100%);
+    box-shadow:0 50px 90px -34px rgba(20,20,16,.55), 0 0 0 1px rgba(255,255,255,.14), inset 0 0 2px rgba(255,255,255,.35);
+  }
+  .screen{width:100%; height:100%; border-radius:48px; overflow:hidden; position:relative; background:#F5F4EF;}
+  .screen::after{content:""; position:absolute; inset:0; border-radius:48px; pointer-events:none; z-index:80; box-shadow:inset 0 0 0 1px rgba(0,0,0,.06);}
+
+  .statusbar{
+    position:absolute; top:0; left:0; right:0; height:54px; z-index:60;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:15px 30px 0; font-size:15px; font-weight:650; letter-spacing:.2px; pointer-events:none;
+  }
+  .statusbar .right{display:flex; align-items:center; gap:5px;}
+  .sb-signal{display:flex; align-items:flex-end; gap:2px; height:11px;}
+  .sb-signal i{width:3px; background:currentColor; border-radius:1px; display:block;}
+  .sb-signal i:nth-child(1){height:4px}.sb-signal i:nth-child(2){height:6px}.sb-signal i:nth-child(3){height:9px}.sb-signal i:nth-child(4){height:11px}
+  .sb-batt{width:26px; height:13px; border:1.5px solid currentColor; border-radius:4px; position:relative; padding:1.5px; opacity:.9;}
+  .sb-batt::after{content:""; position:absolute; right:-3.5px; top:3.5px; width:2px; height:5px; border-radius:0 2px 2px 0; background:currentColor;}
+  .sb-batt i{display:block; width:78%; height:100%; background:currentColor; border-radius:2px;}
+
+  /* Dynamic Island — smoky glass with aurora */
+  .island{
+    position:absolute; top:12px; left:50%; transform:translateX(-50%);
+    width:122px; height:35px; z-index:70; border-radius:20px; overflow:hidden; cursor:pointer;
+    background:
+      radial-gradient(60px 26px at 72% 60%, rgba(69,224,167,.55), transparent 70%),
+      radial-gradient(50px 24px at 20% 30%, rgba(120,200,255,.22), transparent 70%),
+      #0a0c0d;
+    box-shadow:0 0 0 1px rgba(0,0,0,.5), 0 8px 20px -8px rgba(0,0,0,.5);
+    transition:width .34s cubic-bezier(.2,.9,.25,1.05), height .34s cubic-bezier(.2,.9,.25,1.05), border-radius .34s;
+  }
+  .island .compact{position:absolute; inset:0; display:flex; align-items:center; justify-content:space-between; padding:0 11px; transition:opacity .18s;}
+  .island .compact .ic{width:17px; height:17px; display:grid; place-items:center; color:#EAFBF4;}
+  .island .compact .ic svg{width:14px; height:14px;}
+  .island .compact .tm{font-size:13px; font-weight:650; font-variant-numeric:tabular-nums; color:#EAFBF4; letter-spacing:.2px;}
+  .island .expanded{position:absolute; inset:0; padding:18px 16px 14px; opacity:0; pointer-events:none; transition:opacity .2s .08s; display:flex; flex-direction:column; gap:7px; color:#fff;}
+  .island.open{width:calc(100% - 32px); height:156px; border-radius:38px;}
+  .island.open .compact{opacity:0; pointer-events:none;}
+  .island.open .expanded{opacity:1; pointer-events:auto;}
+  .island .exp-top{display:flex; align-items:center; gap:10px;}
+  .island .exp-ic{width:36px; height:36px; border-radius:11px; display:grid; place-items:center; flex:0 0 auto; background:rgba(255,255,255,.1); color:#fff;}
+  .island .exp-ic svg{width:16px; height:16px;}
+  .island .exp-kicker{font-size:10.5px; opacity:.55; letter-spacing:.4px;}
+  .island .exp-status{font-size:15px; font-weight:650; display:flex; align-items:center; gap:6px;}
+  .island .exp-status i{width:6px; height:6px; border-radius:50%; background:#45E0A7; display:inline-block;}
+  .island .exp-timer{margin-left:auto; font-size:17px; font-weight:600; font-variant-numeric:tabular-nums; color:#EAFBF4;}
+  .island .exp-title{font-size:15px; font-weight:650; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .island .exp-bottom{display:flex; align-items:center; gap:8px; font-size:12.5px; color:rgba(255,255,255,.62);}
+  .island .exp-bottom .wait{margin-left:auto; font-size:11px; color:#45E0A7; white-space:nowrap;}
+
+  /* ================= App view (paper editorial) ================= */
+  .app{
+    position:absolute; inset:0; z-index:10; overflow-y:auto; scrollbar-width:none;
+    background:#F5F4EF;
+    background-image:
+      radial-gradient(rgba(20,20,16,.05) 1px, transparent 1.2px),
+      linear-gradient(180deg, rgba(255,255,255,.4), transparent 40%);
+    background-size:9px 9px, 100% 100%;
+    padding:62px 20px 22px; display:flex; flex-direction:column;
+  }
+  .app::-webkit-scrollbar{display:none;}
+
+  .topbar{display:flex; align-items:center; justify-content:space-between;}
+  .brandmark{display:flex; align-items:center; gap:7px;}
+  .brandmark .fin{width:26px; height:26px; color:var(--ink);}
+  .wordmark{font-family:Georgia,"Times New Roman",serif; font-style:italic; font-weight:700; font-size:26px; letter-spacing:-.6px; color:var(--ink); line-height:1;}
+  .tools{display:flex; align-items:center; gap:14px;}
+  .tbtn{border:none; background:none; padding:4px; color:var(--ink); cursor:pointer; display:grid; place-items:center; opacity:.9;}
+  .tbtn svg{width:21px; height:21px; stroke-width:1.7;}
+
+  .pickers{display:flex; gap:10px; margin-top:18px;}
+  .pill{
+    flex:1; min-width:0; background:#fff; border-radius:999px; height:52px;
+    display:flex; align-items:center; gap:8px; padding:0 12px;
+    box-shadow:0 10px 22px -16px rgba(20,20,16,.45), 0 1px 0 rgba(20,20,16,.05), inset 0 0 0 1px rgba(20,20,16,.06);
+    font-size:14.5px; font-weight:650; color:var(--ink); cursor:pointer;
+  }
+  .pill .p-ic{width:30px; height:30px; border-radius:9px; display:grid; place-items:center; flex:0 0 auto; background:#F1EFE9; color:var(--ink);}
+  .pill .p-ic.dark{background:var(--ink); color:#fff;}
+  .pill .p-ic svg{width:16px; height:16px;}
+  .pill .p-name{flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .pill .chev{width:14px; height:14px; color:var(--ink-3); flex:0 0 auto;}
+
+  /* Task card — the "screen" area, letterpress paper card */
+  .task-card{
+    position:relative; margin-top:14px; background:#FBFAF6; border-radius:24px; padding:18px 18px 16px;
+    box-shadow:0 22px 40px -30px rgba(20,20,16,.35), inset 0 0 0 1px rgba(20,20,16,.09);
+    overflow:hidden; display:flex; flex-direction:column; gap:9px;
+  }
+  .task-card::before{ /* halftone corner dots */
+    content:""; position:absolute; right:-30px; top:-30px; width:150px; height:150px; border-radius:50%;
+    background-image:radial-gradient(rgba(20,20,16,.34) 1.3px, transparent 1.4px);
+    background-size:7px 7px; pointer-events:none;
+    -webkit-mask-image:radial-gradient(circle at 60% 40%, #000 0%, transparent 68%);
+            mask-image:radial-gradient(circle at 60% 40%, #000 0%, transparent 68%);
+    opacity:.75;
+  }
+  .tc-kicker{display:flex; justify-content:space-between; align-items:center; font-size:10.5px; letter-spacing:1.4px; color:var(--ink-3); font-weight:650; position:relative;}
+  .tc-kicker .mono{letter-spacing:.5px; font-variant-numeric:tabular-nums; font-weight:600; color:var(--ink-2); font-size:11.5px;}
+  .tc-status{display:flex; align-items:center; gap:7px; font-size:13px; font-weight:700; color:var(--ink); position:relative;}
+  .tc-status .dot{width:8px; height:8px; border-radius:50%; background:var(--tint); box-shadow:0 0 0 3px color-mix(in srgb, var(--tint) 18%, transparent);}
+  .tc-status .stamp{margin-left:auto; font-size:10.5px; font-weight:650; color:var(--ink-2); background:rgba(20,20,16,.05); padding:3px 8px; border-radius:999px; letter-spacing:.3px;}
+  .tc-title{font-size:21px; font-weight:750; line-height:1.28; letter-spacing:-.2px; position:relative; margin-top:2px;}
+  .tc-detail{font-size:13.5px; color:var(--ink-2); line-height:1.5; position:relative;}
+  .tc-wait{font-size:11.5px; color:var(--tint); font-weight:650; position:relative; min-height:0;}
+  .tc-wait:empty{display:none;}
+  .tc-actions{position:relative; margin-top:6px;}
+  .tc-actions:empty{display:none;}
+
+  .input-pill{
+    flex:1; min-width:0; height:44px; border-radius:999px; border:none; outline:none; padding:0 16px;
+    background:#F1EFE9; box-shadow:inset 0 0 0 1px rgba(20,20,16,.08); font-size:13.5px; font-family:inherit; color:var(--ink);
+  }
+  .input-pill::placeholder{color:var(--ink-3);}
+  .row{display:flex; gap:9px; align-items:center;}
+  .btn-round{border:none; width:44px; height:44px; border-radius:50%; background:var(--ink); color:#fff; display:grid; place-items:center; cursor:pointer; flex:0 0 auto; transition:transform .12s, opacity .15s;}
+  .btn-round svg{width:17px; height:17px;}
+  .btn-round:active{transform:scale(.94);}
+  .btn-ink{flex:1; border:none; height:44px; border-radius:999px; background:var(--ink); color:#fff; font-family:inherit; font-size:13.5px; font-weight:650; cursor:pointer; transition:transform .12s, opacity .15s;}
+  .btn-ink:active{transform:scale(.97);}
+  .btn-ghost{flex:1; border:none; height:44px; border-radius:999px; background:transparent; color:var(--ink); box-shadow:inset 0 0 0 1px rgba(20,20,16,.18); font-family:inherit; font-size:13.5px; font-weight:650; cursor:pointer; transition:transform .12s;}
+  .btn-ghost:active{transform:scale(.97);}
+  .done-row{display:flex; align-items:center; gap:9px; font-size:13.5px; font-weight:600;}
+  .done-row .dot{width:8px; height:8px; border-radius:50%; background:var(--done);}
+  .done-row button{margin-left:auto; background:none; border:none; font-family:inherit; color:var(--ink-3); font-size:12px; cursor:pointer; text-decoration:underline; text-underline-offset:2px;}
+
+  .hold-zone{margin-top:auto; padding-top:18px; display:flex; flex-direction:column; gap:9px;}
+  .hold{
+    width:100%; height:64px; border-radius:999px; border:none; background:var(--ink); color:#fff; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; gap:16px; font-family:inherit; font-size:17px; font-weight:650; letter-spacing:.5px;
+    box-shadow:0 14px 26px -16px rgba(20,20,16,.7); transition:transform .12s;
+  }
+  .hold:active{transform:scale(.985);}
+  .hold .wave{display:flex; align-items:center; gap:3px; height:22px;}
+  .hold .wave i{width:3px; border-radius:3px; background:#fff; display:block; animation:wv 1s ease-in-out infinite;}
+  .hold .wave i:nth-child(1){height:8px; animation-delay:0s}
+  .hold .wave i:nth-child(2){height:16px; animation-delay:.12s}
+  .hold .wave i:nth-child(3){height:22px; animation-delay:.24s}
+  .hold .wave i:nth-child(4){height:14px; animation-delay:.36s}
+  .hold .wave i:nth-child(5){height:7px; animation-delay:.48s}
+  @keyframes wv{0%,100%{transform:scaleY(.55)} 50%{transform:scaleY(1)}}
+  .foot{font-size:10.5px; color:var(--ink-3); line-height:1.55; text-align:center;}
+
+  .fade-in{animation:fadeIn .26s ease both;}
+  @keyframes fadeIn{from{opacity:0; transform:translateY(5px);} to{opacity:1; transform:none;}}
+
+  /* toast */
+  .toast{
+    position:absolute; left:50%; bottom:96px; transform:translateX(-50%) translateY(8px); z-index:90;
+    background:rgba(20,20,16,.88); color:#fff; font-size:12px; padding:9px 15px; border-radius:999px; white-space:nowrap;
+    opacity:0; transition:opacity .22s, transform .22s; pointer-events:none;
+  }
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+
+  /* ================= Lock screen ================= */
+  .lock{
+    position:absolute; inset:0; z-index:10; display:none; overflow:hidden; color:#fff;
+    background:
+      radial-gradient(380px 300px at 78% 12%, rgba(56,150,120,.35), transparent 65%),
+      radial-gradient(420px 380px at 12% 88%, rgba(40,60,90,.55), transparent 65%),
+      linear-gradient(168deg,#0b0e0e 0%,#070a0a 42%,#0d0b10 100%);
+  }
+  .lock.show{display:flex; flex-direction:column;}
+  .lock .stars{position:absolute; inset:0; opacity:.7;
+    background-image:radial-gradient(1px 1px at 20% 22%, rgba(255,255,255,.5), transparent),radial-gradient(1px 1px at 72% 14%, rgba(255,255,255,.4), transparent),radial-gradient(1px 1px at 42% 48%, rgba(255,255,255,.28), transparent),radial-gradient(1.5px 1.5px at 86% 38%, rgba(255,255,255,.32), transparent),radial-gradient(1px 1px at 62% 64%, rgba(255,255,255,.22), transparent);
+  }
+  .lock-clock{position:relative; text-align:center; margin-top:66px;}
+  .lock-clock .date{font-size:15px; font-weight:600; color:rgba(255,255,255,.82); letter-spacing:.2px;}
+  .lock-clock .time{font-size:82px; font-weight:200; letter-spacing:-2px; line-height:1.02; margin-top:2px; color:rgba(255,255,255,.94); font-variant-numeric:tabular-nums;}
+
+  .notif-head{position:relative; display:flex; align-items:center; justify-content:space-between; padding:0 20px; margin-top:26px;}
+  .notif-head .appname{font-size:22px; font-weight:650; letter-spacing:.1px;}
+  .notif-tools{display:flex; align-items:center; gap:8px;}
+  .cap{display:inline-flex; align-items:center; gap:5px; height:32px; padding:0 12px; border-radius:999px; background:rgba(255,255,255,.13); border:1px solid rgba(255,255,255,.1); font-size:12.5px; font-weight:600; color:rgba(255,255,255,.9);}
+  .cap svg{width:11px; height:11px;}
+  .cap.round{width:32px; padding:0; justify-content:center;}
+
+  .live-wrap{position:relative; padding:12px 14px 0; transition:opacity .3s, transform .3s;}
+  .live-card{
+    position:relative; border-radius:22px; padding:13px 15px 14px; overflow:hidden;
+    background:#0d1011; box-shadow:0 0 0 1px rgba(255,255,255,.07), 0 18px 34px -20px rgba(0,0,0,.9);
+  }
+  .live-card .lc-glow{
+    position:absolute; inset:-40%; pointer-events:none; opacity:.85;
+    background:
+      radial-gradient(120px 70px at 74% 46%, rgba(69,224,167,.62), transparent 70%),
+      radial-gradient(110px 70px at 30% 70%, rgba(70,130,220,.28), transparent 70%),
+      radial-gradient(90px 60px at 52% 20%, rgba(255,255,255,.1), transparent 70%);
+    filter:blur(4px);
+  }
+  .lc-top{position:relative; display:flex; align-items:center; justify-content:space-between; font-size:11px; color:rgba(255,255,255,.62); letter-spacing:.2px;}
+  .lc-brand{display:flex; align-items:center; gap:5px; font-weight:600;}
+  .lc-brand svg{width:11px; height:11px;}
+  .lc-timer{font-variant-numeric:tabular-nums; font-weight:600; color:#EAFBF4;}
+  .lc-main{position:relative; display:flex; align-items:center; gap:8px; margin-top:8px;}
+  .lc-title{font-size:16.5px; font-weight:650; letter-spacing:.1px; flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .lc-state{font-size:12px; font-weight:700; padding:3px 9px; border-radius:999px; background:rgba(255,255,255,.12); color:#EAFBF4; white-space:nowrap;}
+  .lc-sub{position:relative; display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:7px; font-size:11.5px; color:rgba(255,255,255,.58);}
+  .lc-sub .dev{display:inline-flex; align-items:center; gap:4px; white-space:nowrap;}
+  .lc-sub .dev svg{width:11px; height:11px;}
+  .lc-sub .txt{white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+
+  .notif-wrap{position:relative; padding:12px 14px 0; transition:opacity .3s;}
+  .notif{
+    display:flex; align-items:center; gap:12px; padding:12px 14px; border-radius:22px;
+    background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.08);
+    backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);
+    box-shadow:0 16px 30px -20px rgba(0,0,0,.8);
+  }
+  .notif .appicon{width:46px; height:46px; border-radius:13px; background:#fff; color:#0b0d0e; display:grid; place-items:center; flex:0 0 auto; box-shadow:0 4px 12px -6px rgba(0,0,0,.5);}
+  .notif .appicon svg{width:24px; height:24px;}
+  .notif .ntext{flex:1; min-width:0;}
+  .notif .ntitle{font-size:14px; font-weight:650; line-height:1.35;}
+  .notif .nsub{font-size:13px; color:rgba(255,255,255,.66); line-height:1.4; margin-top:1px;}
+  .notif .ntime{font-size:12px; color:rgba(255,255,255,.45); align-self:flex-start; margin-top:2px;}
+
+  .lock-bottom{margin-top:auto; padding:0 34px 10px; display:flex; align-items:flex-end; justify-content:space-between; position:relative;}
+  .lbtn{width:50px; height:50px; border-radius:50%; background:rgba(255,255,255,.12); border:none; color:#fff; display:grid; place-items:center; backdrop-filter:blur(10px);}
+  .lbtn svg{width:22px; height:22px;}
+  .homebar{position:absolute; bottom:-2px; left:50%; transform:translateX(-50%); width:126px; height:4px; border-radius:4px; background:rgba(255,255,255,.6);}
+  .lock-hint{text-align:center; font-size:10.5px; color:rgba(255,255,255,.35); padding-bottom:26px; position:relative;}
+
+  /* ================= Side panel (paper editorial) ================= */
+  .panel{width:330px; max-width:92vw; flex:0 0 auto; color:var(--ink);}
+  .panel .p-brand{display:flex; align-items:center; gap:8px;}
+  .panel .p-brand .fin{width:30px; height:30px;}
+  .panel .p-brand .wordmark{font-size:32px;}
+  .panel .p-sub{font-size:12.5px; color:var(--ink-3); margin-top:6px; letter-spacing:.2px;}
+  .panel p.desc{font-size:13px; line-height:1.7; color:var(--ink-2); margin:16px 0 24px;}
+  .grp-label{font-size:10.5px; font-weight:700; letter-spacing:1.6px; color:var(--ink-3); margin:0 0 10px;}
+  .seg{display:flex; background:rgba(255,255,255,.6); box-shadow:inset 0 0 0 1px rgba(20,20,16,.08); border-radius:999px; padding:4px; gap:4px; margin-bottom:22px;}
+  .seg button{flex:1; border:none; background:transparent; color:var(--ink-2); font-family:inherit; font-size:13px; font-weight:650; padding:9px 0; border-radius:999px; cursor:pointer; transition:all .2s;}
+  .seg button.on{background:var(--ink); color:#fff;}
+  .states{display:flex; flex-direction:column; gap:8px; margin-bottom:20px;}
+  .state-btn{
+    display:flex; align-items:center; gap:11px; width:100%; text-align:left; cursor:pointer; font-family:inherit;
+    background:#FBFAF6; box-shadow:inset 0 0 0 1px rgba(20,20,16,.08), 0 10px 18px -16px rgba(20,20,16,.4);
+    border-radius:16px; padding:11px 13px; color:var(--ink); font-size:13.5px; font-weight:650; transition:all .16s;
+  }
+  .state-btn:hover{transform:translateY(-1px);}
+  .state-btn .si{width:30px; height:30px; border-radius:10px; display:grid; place-items:center; flex:0 0 auto; background:color-mix(in srgb, var(--c) 14%, #fff); color:var(--c);}
+  .state-btn .si svg{width:15px; height:15px;}
+  .state-btn small{margin-left:auto; font-size:10.5px; color:var(--ink-3); font-weight:550;}
+  .state-btn.on{background:var(--ink); color:#fff; box-shadow:0 14px 24px -16px rgba(20,20,16,.6);}
+  .state-btn.on small{color:rgba(255,255,255,.55);}
+  .state-btn.on .si{background:rgba(255,255,255,.16); color:#fff;}
+  .tips{font-size:12px; line-height:1.75; color:var(--ink-2); border-left:2px solid rgba(20,20,16,.25); padding-left:12px;}
+  .tips b{color:var(--ink); font-weight:700;}
+
+  @media (max-width:900px){
+    .stage{gap:30px;}
+    .panel{width:390px; max-width:92vw;}
+    body{padding:22px 12px 40px;}
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+
+  <!-- ================= PHONE ================= -->
+  <div class="device">
+    <div class="screen">
+      <div class="statusbar" id="statusbar">
+        <span id="sbTime">23:45</span>
+        <span class="right">
+          <span class="sb-signal"><i></i><i></i><i></i><i></i></span>
+          <span class="sb-batt"><i></i></span>
+        </span>
+      </div>
+
+      <!-- Dynamic Island -->
+      <div class="island" id="island" title="点按展开灵动岛">
+        <div class="compact">
+          <span class="ic" id="islandCompactIcon"></span>
+          <span class="tm" id="islandCompactTimer">00:00</span>
+        </div>
+        <div class="expanded">
+          <div class="exp-top">
+            <span class="exp-ic" id="islandExpIcon"></span>
+            <div>
+              <div class="exp-kicker">REMOTESHELL · 实时活动</div>
+              <div class="exp-status"><i id="islandDot"></i><span id="islandExpStatus">进行中</span></div>
+            </div>
+            <span class="exp-timer" id="islandExpTimer">00:00</span>
+          </div>
+          <div class="exp-title" id="islandExpTitle">整理本周工作周报</div>
+          <div class="exp-bottom">
+            <span id="islandExpDetail">正在读取桌面文件…</span>
+            <span class="wait" id="islandExpWait"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== App view (paper editorial) ===== -->
+      <div class="app" id="appView">
+        <div class="topbar">
+          <div class="brandmark">
+            <svg class="fin" viewBox="0 0 24 24" fill="currentColor"><path d="M2.6 17.6C6.8 15.2 10 11.6 12.2 6.4c.3-.7 1.3-.7 1.6 0 1 2.3 2.5 4.2 4.3 5.7-2.6 1.8-6 3.2-10.2 4.4-1.9.5-3.9.8-5.3 1.1Zm11.9-9.9c2.6.5 5 1.9 6.9 4.1-2.9-.4-5.6-.9-7.9-1.4.5-.8.8-1.7 1-2.7Zm1.9 5.1c1.2.7 2.3 1.6 3.2 2.8-1.6-.3-3.2-.8-4.7-1.3l1.5-1.5Z"/></svg>
+            <span class="wordmark">RemoteShell</span>
+          </div>
+          <div class="tools">
+            <button class="tbtn" title="历史"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4.5v4h4"/><path d="M12 8v4.2l2.8 1.8"/></svg></button>
+            <button class="tbtn" title="设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.4 1Z"/></svg></button>
+          </div>
+        </div>
+
+        <div class="pickers">
+          <div class="pill">
+            <span class="p-ic dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l2.5-6.5L13 18l3-8 2 2h4"/></svg></span>
+            <span class="p-name">WorkBuddy</span>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"/></svg>
+          </div>
+          <div class="pill">
+            <span class="p-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="10.5" rx="1.8"/><path d="M2.5 18.5h19"/></svg></span>
+            <span class="p-name">MacBook Air</span>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+          </div>
+        </div>
+
+        <!-- Task card -->
+        <div class="task-card">
+          <div class="tc-kicker"><span>WORKBUDDY · 当前任务</span><span class="mono" id="appTimer">00:00</span></div>
+          <div class="tc-status"><span class="dot"></span><span id="stLabel">进行中</span><span class="stamp" id="stStamp">EXECUTING</span></div>
+          <div class="tc-title" id="appTitle">整理本周工作周报</div>
+          <div class="tc-detail" id="appDetail">正在读取桌面文件…</div>
+          <div class="tc-wait" id="appWait"></div>
+          <div class="tc-actions" id="tcActions"></div>
+        </div>
+
+        <div class="hold-zone">
+          <button class="hold" id="holdBtn">
+            <span class="wave"><i></i><i></i><i></i><i></i><i></i></span>
+            <span id="holdLabel">任务运行中</span>
+            <span class="wave"><i></i><i></i><i></i><i></i><i></i></span>
+          </button>
+          <div class="foot">免费签名版仅支持前台 / 本地更新实时活动 · 远程推送需付费开发者账号</div>
+        </div>
+      </div>
+
+      <!-- ===== Lock screen ===== -->
+      <div class="lock" id="lockView">
+        <div class="stars"></div>
+        <div class="lock-clock">
+          <div class="date" id="lockDate">12月18日 星期五</div>
+          <div class="time" id="lockTime">23:45</div>
+        </div>
+
+        <div class="notif-head">
+          <span class="appname">RemoteShell</span>
+          <div class="notif-tools">
+            <span class="cap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>更少内容</span>
+            <span class="cap round"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span>
+          </div>
+        </div>
+
+        <div class="live-wrap" id="liveWrap">
+          <div class="live-card">
+            <div class="lc-glow"></div>
+            <div class="lc-top">
+              <span class="lc-brand"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2.6 17.6C6.8 15.2 10 11.6 12.2 6.4c.3-.7 1.3-.7 1.6 0 1 2.3 2.5 4.2 4.3 5.7-2.6 1.8-6 3.2-10.2 4.4-1.9.5-3.9.8-5.3 1.1Z"/></svg>RemoteShell</span>
+              <span class="lc-timer" id="liveTimer">00:00</span>
+            </div>
+            <div class="lc-main">
+              <span class="lc-title" id="liveTitle">整理本周工作周报</span>
+              <span class="lc-state" id="liveState">进行中</span>
+            </div>
+            <div class="lc-sub">
+              <span class="txt" id="liveDetail">正在读取桌面文件…</span>
+              <span class="dev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="10.5" rx="1.8"/><path d="M2.5 18.5h19"/></svg>MacBook Air</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="notif-wrap" id="notifWrap"></div>
+
+        <div class="lock-hint">点按顶部灵动岛展开 / 收起</div>
+        <div class="lock-bottom">
+          <button class="lbtn" title="手电"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2h6v4l-1.5 2v13h-3V8L9 6V2Z"/></svg></button>
+          <button class="lbtn" title="相机"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5A1.5 1.5 0 0 1 4.5 7h2.2l1.4-2h7.8l1.4 2h2.2A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5v-9Z"/><circle cx="12" cy="12.8" r="3.2"/></svg></button>
+          <div class="homebar"></div>
+        </div>
+      </div>
+
+      <div class="toast" id="toast"></div>
+    </div>
+  </div>
+
+  <!-- ================= SIDE PANEL ================= -->
+  <div class="panel">
+    <div class="p-brand">
+      <svg class="fin" viewBox="0 0 24 24" fill="currentColor"><path d="M2.6 17.6C6.8 15.2 10 11.6 12.2 6.4c.3-.7 1.3-.7 1.6 0 1 2.3 2.5 4.2 4.3 5.7-2.6 1.8-6 3.2-10.2 4.4-1.9.5-3.9.8-5.3 1.1Zm11.9-9.9c2.6.5 5 1.9 6.9 4.1-2.9-.4-5.6-.9-7.9-1.4.5-.8.8-1.7 1-2.7Zm1.9 5.1c1.2.7 2.3 1.6 3.2 2.8-1.6-.3-3.2-.8-4.7-1.3l1.5-1.5Z"/></svg>
+      <span class="wordmark">RemoteShell</span>
+    </div>
+    <div class="p-sub">iPhone 壳子 · 交互预览（借鉴 Sharkode 的纸张编辑风）</div>
+    <p class="desc">左边是可点击的手机画面，右边控制任务状态。第 2 步接入电脑端的 WorkBuddy 任务状态后，这页的状态就会变成真实数据。</p>
+
+    <div class="grp-label">手机画面</div>
+    <div class="seg" id="viewSeg">
+      <button data-view="app" class="on">App 界面</button>
+      <button data-view="lock">锁屏 + 灵动岛</button>
+    </div>
+
+    <div class="grp-label">切换任务状态</div>
+    <div class="states" id="stateList"></div>
+
+    <div class="tips">
+      <b>怎么玩：</b>在「锁屏 + 灵动岛」里点顶部灵动岛展开；切到「App 界面」选「等回复」或「等审批」，卡片里会出现输入框与批准按钮；也可直接点底部黑色大按钮。
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================= 图标 ================= */
+const PATHS = {
+  running:'<path d="M2 12h4l2.5-6.5L13 18l3-8 2 2h4"/>',
+  waitingReply:'<path d="M21 12a8 8 0 0 1-8 8H4l2.2-2.6A8 8 0 1 1 21 12Z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/>',
+  waitingApproval:'<path d="M12 3l7 3v5c0 4.2-2.9 7-7 9-4.1-2-7-4.8-7-9V6l7-3Z"/><path d="M12 8v4.5"/><path d="M12 15.5h.01"/>',
+  done:'<path d="M4.5 12.5l5 5L20 6.5"/>',
+  failed:'<path d="M12 3.5L2.5 19.5h19L12 3.5Z"/><path d="M12 9.5v4.5"/><path d="M12 16.6h.01"/>',
+  send:'<path d="M20 4L3.5 10.5l6 2.5 2.5 6L20 4Z"/><path d="M9.5 13L20 4"/>'
+};
+function icon(name, sw){
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(sw||2)+'" stroke-linecap="round" stroke-linejoin="round">'+PATHS[name]+'</svg>';
+}
+const FIN = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M2.6 17.6C6.8 15.2 10 11.6 12.2 6.4c.3-.7 1.3-.7 1.6 0 1 2.3 2.5 4.2 4.3 5.7-2.6 1.8-6 3.2-10.2 4.4-1.9.5-3.9.8-5.3 1.1Zm11.9-9.9c2.6.5 5 1.9 6.9 4.1-2.9-.4-5.6-.9-7.9-1.4.5-.8.8-1.7 1-2.7Zm1.9 5.1c1.2.7 2.3 1.6 3.2 2.8-1.6-.3-3.2-.8-4.7-1.3l1.5-1.5Z"/></svg>';
+
+/* ================= 状态定义 ================= */
+const META = {
+  running:        { label:'进行中',   color:'#2E9E86', icon:'running',         stamp:'EXECUTING',      detail:'正在读取桌面文件…',                hold:'任务运行中' },
+  waitingReply:   { label:'等待回复', color:'#C28A1C', icon:'waitingReply',    stamp:'NEEDS REPLY',    detail:'关于导出格式，需要你确认',          hold:'回复 Agent' },
+  waitingApproval:{ label:'等待审批', color:'#7A5BD6', icon:'waitingApproval', stamp:'NEEDS APPROVAL', detail:'即将执行删除操作，是否允许？',       hold:'批准执行' },
+  failed:         { label:'任务中断', color:'#C7423B', icon:'failed',          stamp:'INTERRUPTED',    detail:'调用工具超时，任务中断',            hold:'重试任务' },
+  done:           { label:'已完成',   color:'#2F8F4E', icon:'done',            stamp:'COMPLETED',      detail:'周报已生成，共 3 页',               hold:'完成 · 移除活动' }
+};
+const state = { title:'整理本周工作周报', detail:META.running.detail, status:'running', startedAt:Date.now(), waitingSince:null, active:true, reply:'', tab:'app' };
+
+const $ = id => document.getElementById(id);
+
+function fmt(ms){
+  const s = Math.max(0, Math.floor(ms/1000));
+  const h = Math.floor(s/3600), m = Math.floor((s%3600)/60), sec = s%60;
+  const p = n => String(n).padStart(2,'0');
+  return h > 0 ? h+':'+p(m)+':'+p(sec) : p(m)+':'+p(sec);
+}
+function isWaiting(){ return ['waitingReply','waitingApproval','failed'].includes(state.status); }
+function waitText(){ return isWaiting() && state.waitingSince ? '已等待 ' + fmt(Date.now()-state.waitingSince) : ''; }
+function termText(){
+  if (state.status === 'done') return '完成';
+  if (state.status === 'failed') return '中断';
+  return fmt(Date.now()-state.startedAt);
+}
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }
+
+/* ================= App 渲染 ================= */
+function renderApp(){
+  const m = META[state.status];
+  document.documentElement.style.setProperty('--tint', m.color);
+  $('stLabel').textContent = m.label;
+  $('stStamp').textContent = m.stamp;
+  $('appTitle').textContent = state.title;
+  $('appDetail').textContent = state.detail;
+  $('appWait').textContent = waitText();
+  $('holdLabel').textContent = m.hold;
+}
+
+function renderActions(){
+  const st = state.status;
+  let html = '';
+  if (st === 'waitingReply'){
+    html = `<div class="row">
+      <input class="input-pill" id="replyInput" placeholder="输入回复…" value="${esc(state.reply)}">
+      <button class="btn-round" id="replySend" title="发送">${icon('send',1.9)}</button>
+    </div>`;
+  } else if (st === 'waitingApproval'){
+    html = `<div class="row">
+      <button class="btn-ghost" id="rejectBtn">拒绝</button>
+      <button class="btn-ink" id="approveBtn">批准执行</button>
+    </div>`;
+  } else if (st === 'failed'){
+    html = `<div class="row">
+      <button class="btn-ghost" id="stopBtn">停止任务</button>
+      <button class="btn-ink" id="retryBtn">重试</button>
+    </div>`;
+  } else if (st === 'done'){
+    html = `<div class="done-row"><span class="dot"></span><span>任务已完成</span><button id="dismissBtn">移除活动</button></div>`;
+  }
+  const box = $('tcActions');
+  box.innerHTML = html;
+  box.classList.remove('fade-in'); void box.offsetWidth; box.classList.add('fade-in');
+
+  const ri = $('replyInput');
+  if (ri){
+    ri.addEventListener('input', e => state.reply = e.target.value);
+    ri.addEventListener('keydown', e => { if (e.key === 'Enter') $('replySend').click(); });
+    $('replySend').addEventListener('click', () => {
+      const text = state.reply.trim();
+      if (!text) { toast('先输入要回复的内容'); ri.focus(); return; }
+      state.reply = '';
+      state.detail = '已回复：' + text;
+      setStatus('running', true);
+    });
+  }
+  $('approveBtn')?.addEventListener('click', () => { state.detail = '已批准，继续执行…'; setStatus('running', true); });
+  $('rejectBtn')?.addEventListener('click', () => { state.detail = '已拒绝该操作'; setStatus('running', true); });
+  $('retryBtn')?.addEventListener('click', () => { state.detail = '收到重试指令，正在恢复…'; setStatus('running', true); });
+  $('stopBtn')?.addEventListener('click', () => { state.detail = '已停止任务'; setStatus('done', true); });
+  $('dismissBtn')?.addEventListener('click', () => { state.active = false; renderAll(); toast('已移除实时活动'); });
+}
+
+/* ================= 锁屏 / 灵动岛渲染 ================= */
+function renderLock(){
+  const m = META[state.status];
+  $('islandCompactIcon').innerHTML = icon(m.icon, 2.1);
+  $('islandCompactTimer').textContent = termText();
+  $('islandExpIcon').innerHTML = icon(m.icon, 1.9);
+  $('islandDot').style.background = m.color;
+  $('islandExpStatus').textContent = m.label;
+  $('islandExpTimer').textContent = termText();
+  $('islandExpTitle').textContent = state.title;
+  $('islandExpDetail').textContent = state.detail;
+  $('islandExpWait').textContent = waitText();
+  $('liveTimer').textContent = termText();
+  $('liveTitle').textContent = state.title;
+  $('liveState').textContent = m.label;
+  $('liveDetail').textContent = state.detail;
+  $('liveWrap').style.opacity = state.active ? '1' : '0';
+  $('liveWrap').style.transform = state.active ? 'none' : 'translateY(12px)';
+  $('notifWrap').style.opacity = state.active ? '1' : '0';
+
+  let n = null;
+  if (state.active){
+    if (state.status === 'waitingReply') n = { title:'💬 WorkBuddy · 需要你回答', sub:'点开任务，补充信息后继续。' };
+    else if (state.status === 'waitingApproval') n = { title:'✋ WorkBuddy · 等你审批', sub:'点开查看请求，再决定是否允许。' };
+    else if (state.status === 'failed') n = { title:'⚠️ WorkBuddy · 任务中断', sub:'点开查看原因并重新发起。' };
+    else if (state.status === 'done') n = { title:'✅ WorkBuddy · 本轮任务已完成', sub:'点开查看这轮结果。' };
+  }
+  $('notifWrap').innerHTML = n ? `
+    <div class="notif fade-in">
+      <span class="appicon">${FIN}</span>
+      <div class="ntext">
+        <div class="ntitle">${n.title}</div>
+        <div class="nsub">${n.sub}</div>
+      </div>
+      <span class="ntime">现在</span>
+    </div>` : '';
+}
+
+/* ================= 时钟 ================= */
+const pad = n => String(n).padStart(2,'0');
+function updateClocks(){
+  const n = new Date();
+  $('sbTime').textContent = pad(n.getHours()) + ':' + pad(n.getMinutes());
+  $('lockTime').textContent = pad(n.getHours()) + ':' + pad(n.getMinutes());
+  $('lockDate').textContent = (n.getMonth()+1) + '月' + n.getDate() + '日 ' + ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'][n.getDay()];
+
+  const term = (state.status === 'done' || state.status === 'failed');
+  const t = term ? termText() : fmt(Date.now()-state.startedAt);
+  $('appTimer').textContent = fmt(Date.now()-state.startedAt);
+  $('islandCompactTimer').textContent = t;
+  $('islandExpTimer').textContent = t;
+  $('liveTimer').textContent = t;
+  const wt = waitText();
+  $('appWait').textContent = wt;
+  $('islandExpWait').textContent = wt;
+}
+
+function renderAll(){ renderApp(); renderActions(); renderLock(); updateClocks(); }
+
+function setStatus(s, keepDetail){
+  state.status = s;
+  if (!keepDetail) state.detail = META[s].detail;
+  state.waitingSince = ['waitingReply','waitingApproval','failed'].includes(s) ? Date.now() : null;
+  renderApp(); renderActions(); renderLock(); updateClocks();
+}
+
+/* ================= 事件 ================= */
+const STATES = [
+  { s:'running',        sub:'Agent 正在执行' },
+  { s:'waitingReply',   sub:'通知 · 需要你回复' },
+  { s:'waitingApproval',sub:'通知 · 等你批准' },
+  { s:'failed',         sub:'通知 · 任务中断' },
+  { s:'done',           sub:'通知 · 任务完成' }
+];
+$('stateList').innerHTML = STATES.map(x => {
+  const m = META[x.s];
+  return `<button class="state-btn" data-s="${x.s}" style="--c:${m.color}">
+    <span class="si">${icon(m.icon)}</span>${m.label}<small>${x.sub}</small>
+  </button>`;
+}).join('');
+$('stateList').addEventListener('click', e => {
+  const b = e.target.closest('.state-btn');
+  if (!b) return;
+  state.active = true;
+  setStatus(b.dataset.s, b.dataset.s === state.status);
+});
+
+$('island').addEventListener('click', () => $('island').classList.toggle('open'));
+
+$('viewSeg').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  setTab(b.dataset.view);
+});
+function setTab(tab){
+  state.tab = tab;
+  document.querySelectorAll('#viewSeg button').forEach(b => b.classList.toggle('on', b.dataset.view === tab));
+  $('appView').style.display = tab === 'app' ? 'flex' : 'none';
+  $('lockView').classList.toggle('show', tab === 'lock');
+  $('statusbar').style.color = tab === 'lock' ? '#fff' : '#141410';
+}
+
+/* 底部大按钮：按状态执行主动作 */
+$('holdBtn').addEventListener('click', () => {
+  const st = state.status;
+  if (!state.active) { state.active = true; setStatus('running'); return; }
+  if (st === 'running'){ toast('任务运行中，无需操作'); return; }
+  if (st === 'waitingReply'){ $('replyInput')?.focus(); toast('在卡片输入框里输入回复'); return; }
+  if (st === 'waitingApproval'){ $('approveBtn')?.click(); return; }
+  if (st === 'failed'){ $('retryBtn')?.click(); return; }
+  if (st === 'done'){ $('dismissBtn')?.click(); return; }
+});
+
+let toastTimer = null;
+function toast(msg){
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+setInterval(updateClocks, 250);
+renderAll();
+setTab('app');
+</script>
+</body>
+</html>
