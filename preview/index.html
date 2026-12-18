@@ -353,6 +353,100 @@
   .pill:hover{box-shadow:0 14px 26px -16px rgba(20,20,16,.5), 0 1px 0 rgba(20,20,16,.05), inset 0 0 0 1px rgba(20,20,16,.09);}
   .island.open{animation:islandPop .34s cubic-bezier(.2,.9,.25,1.05);}
   @keyframes islandPop{0%{transform:translateX(-50%) scale(.96);} 100%{transform:translateX(-50%) scale(1);}}
+
+  /* ================= Liquid Glass v2：流动极光 + 折射边 + 镜面扫光 ================= */
+  .fluid{position:absolute; inset:-35%; pointer-events:none; filter:blur(16px) saturate(145%); z-index:0;}
+  .fluid b{position:absolute; display:block; will-change:transform, border-radius;}
+  .fluid .f1{
+    width:60%; height:78%; left:34%; top:6%;
+    background:radial-gradient(closest-side, rgba(64,225,168,.92), rgba(64,225,168,0) 72%);
+    border-radius:58% 42% 64% 36% / 46% 58% 42% 54%;
+    animation:blobA 11s ease-in-out infinite alternate;
+  }
+  .fluid .f2{
+    width:54%; height:70%; left:52%; top:-10%;
+    background:radial-gradient(closest-side, rgba(70,146,255,.62), rgba(70,146,255,0) 72%);
+    border-radius:44% 56% 38% 62% / 60% 42% 58% 40%;
+    animation:blobB 14s ease-in-out infinite alternate;
+  }
+  .fluid .f3{
+    width:46%; height:58%; left:22%; top:46%;
+    background:radial-gradient(closest-side, rgba(214,255,240,.42), rgba(214,255,240,0) 72%);
+    border-radius:66% 34% 52% 48% / 38% 62% 38% 62%;
+    animation:blobC 9s ease-in-out infinite alternate;
+  }
+  @keyframes blobA{
+    0%  {transform:translate3d(-8%,-5%,0) rotate(0deg)   scale(1,1);      border-radius:58% 42% 64% 36% / 46% 58% 42% 54%;}
+    50% {transform:translate3d(9%,7%,0)   rotate(42deg)  scale(1.2,.9);   border-radius:40% 60% 34% 66% / 62% 40% 60% 38%;}
+    100%{transform:translate3d(-3%,11%,0) rotate(-28deg) scale(.95,1.18); border-radius:66% 34% 56% 44% / 38% 62% 38% 62%;}
+  }
+  @keyframes blobB{
+    0%  {transform:translate3d(6%,8%,0)   rotate(0deg)   scale(1.05,1);   border-radius:44% 56% 38% 62% / 60% 42% 58% 40%;}
+    50% {transform:translate3d(-10%,3%,0) rotate(-36deg) scale(.9,1.22);  border-radius:62% 38% 60% 40% / 42% 58% 44% 56%;}
+    100%{transform:translate3d(4%,-8%,0)  rotate(24deg)  scale(1.16,.92); border-radius:36% 64% 46% 54% / 58% 44% 56% 42%;}
+  }
+  @keyframes blobC{
+    0%  {transform:translate3d(-6%,6%,0)  rotate(0deg)   scale(1);}
+    50% {transform:translate3d(10%,-8%,0) rotate(30deg)  scale(1.2,.88);}
+    100%{transform:translate3d(2%,10%,0)  rotate(-20deg) scale(.92,1.14);}
+  }
+  .fluid-island{filter:blur(11px) saturate(150%); inset:-45%;}
+
+  /* 实时活动卡：真·液态玻璃 */
+  .live-card{
+    border:1px solid transparent;
+    background:
+      linear-gradient(rgba(9,13,14,.74), rgba(9,13,14,.74)) padding-box,
+      linear-gradient(135deg, rgba(255,255,255,.42) 0%, rgba(255,255,255,.06) 32%, rgba(64,225,168,.22) 68%, rgba(255,255,255,.28) 100%) border-box;
+    -webkit-backdrop-filter:blur(26px) saturate(160%);
+            backdrop-filter:blur(26px) saturate(160%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.16), inset 0 -1px 0 rgba(0,0,0,.5), 0 22px 38px -22px rgba(0,0,0,.92);
+    overflow:hidden;
+  }
+  .live-card .lc-glow{display:none;}
+  .live-card .lc-top, .live-card .lc-main, .live-card .lc-sub{z-index:2;}
+  .live-card .sheen{
+    position:absolute; inset:-60% -80%; z-index:1; pointer-events:none; mix-blend-mode:screen;
+    background:linear-gradient(104deg, transparent 40%, rgba(255,255,255,.10) 46%, rgba(255,255,255,.34) 50%, rgba(255,255,255,.10) 54%, transparent 60%);
+    animation:sheen 6.8s cubic-bezier(.42,0,.2,1) infinite;
+  }
+  @keyframes sheen{0%,52%{transform:translateX(-62%) rotate(0deg);} 86%,100%{transform:translateX(62%) rotate(0deg);}}
+  .live-card .spec{
+    position:absolute; inset:0; z-index:3; pointer-events:none; border-radius:22px; mix-blend-mode:screen;
+    opacity:var(--spec-o,0); transition:opacity .25s;
+    background:radial-gradient(130px circle at var(--mx,70%) var(--my,28%), rgba(255,255,255,.22), transparent 62%);
+  }
+  .live-card.pop{animation:glassPop .62s cubic-bezier(.2,.9,.25,1.15);}
+  @keyframes glassPop{
+    0%{transform:scale(.955) translateY(7px); border-radius:30px;}
+    58%{transform:scale(1.014) translateY(-1px); border-radius:19px;}
+    100%{transform:none; border-radius:22px;}
+  }
+
+  /* 通知消息卡：液态玻璃胶囊 */
+  .notif{
+    position:relative; overflow:hidden;
+    border:1px solid transparent;
+    background:
+      linear-gradient(rgba(255,255,255,.085), rgba(255,255,255,.085)) padding-box,
+      linear-gradient(135deg, rgba(255,255,255,.36), rgba(255,255,255,.05) 40%, rgba(255,255,255,.18)) border-box;
+    -webkit-backdrop-filter:blur(28px) saturate(160%);
+            backdrop-filter:blur(28px) saturate(160%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.2), 0 18px 32px -22px rgba(0,0,0,.85);
+    animation:notifIn .58s cubic-bezier(.18,.9,.24,1.1) both, notifFloat 5.5s ease-in-out .6s infinite alternate;
+  }
+  .notif > *{position:relative; z-index:2;}
+  .notif .sheen{
+    position:absolute; inset:-70% -90%; z-index:1; pointer-events:none; mix-blend-mode:screen;
+    background:linear-gradient(102deg, transparent 42%, rgba(255,255,255,.08) 47%, rgba(255,255,255,.24) 50%, rgba(255,255,255,.08) 53%, transparent 58%);
+    animation:sheen 7.4s cubic-bezier(.42,0,.2,1) infinite;
+  }
+  @keyframes notifIn{0%{opacity:0; transform:translateY(-18px) scale(.94);} 100%{opacity:1; transform:none;}}
+  @keyframes notifFloat{0%{transform:translateY(0);} 100%{transform:translateY(-2.5px);}}
+  .notif .ntime{animation:none; color:rgba(255,255,255,.5);}
+
+  /* 灵动岛烟雾层 */
+  .island .fluid{z-index:0;}
 </style>
 </head>
 <body>
@@ -371,7 +465,7 @@
 
       <!-- Dynamic Island -->
       <div class="island" id="island" title="点按展开灵动岛">
-        <div class="iaurora"></div>
+        <div class="fluid fluid-island"><b class="f1"></b><b class="f2"></b><b class="f3"></b></div>
         <div class="compact">
           <span class="ic" id="islandCompactIcon"></span>
           <span class="tm" id="islandCompactTimer">00:00</span>
@@ -457,8 +551,10 @@
         </div>
 
         <div class="live-wrap" id="liveWrap">
-          <div class="live-card">
-            <div class="lc-glow"></div>
+          <div class="live-card" id="liveCard">
+            <div class="fluid fluid-card"><b class="f1"></b><b class="f2"></b><b class="f3"></b></div>
+            <div class="sheen"></div>
+            <div class="spec"></div>
             <div class="lc-top">
               <span class="lc-brand"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2.6 17.6C6.8 15.2 10 11.6 12.2 6.4c.3-.7 1.3-.7 1.6 0 1 2.3 2.5 4.2 4.3 5.7-2.6 1.8-6 3.2-10.2 4.4-1.9.5-3.9.8-5.3 1.1Z"/></svg>RemoteShell</span>
               <span class="lc-timer" id="liveTimer">00:00</span>
@@ -681,7 +777,8 @@ function renderLock(){
     else if (state.status === 'done') n = { title:'✅ WorkBuddy · 本轮任务已完成', sub:'点开查看这轮结果。' };
   }
   $('notifWrap').innerHTML = n ? `
-    <div class="notif fade-in">
+    <div class="notif">
+      <div class="sheen"></div>
       <span class="appicon">${FIN}</span>
       <div class="ntext">
         <div class="ntitle">${n.title}</div>
@@ -719,6 +816,8 @@ function setStatus(s, keepDetail){
   renderApp(); renderActions(); renderLock(); updateClocks();
   const card = document.querySelector('.task-card');
   card.classList.remove('card-flash'); void card.offsetWidth; card.classList.add('card-flash');
+  const lc = document.getElementById('liveCard');
+  lc.classList.remove('pop'); void lc.offsetWidth; lc.classList.add('pop');
 }
 
 /* ================= 事件 ================= */
@@ -776,6 +875,20 @@ function toast(msg){
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
 }
+
+/* 实时活动卡的镜面高光跟随指针 */
+document.addEventListener('pointermove', e => {
+  const card = document.getElementById('liveCard');
+  if (!card) return;
+  const r = card.getBoundingClientRect();
+  if (r.width === 0 || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom){
+    card.style.setProperty('--spec-o', '0');
+    return;
+  }
+  card.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100).toFixed(1) + '%');
+  card.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100).toFixed(1) + '%');
+  card.style.setProperty('--spec-o', '1');
+});
 
 setInterval(updateClocks, 250);
 renderAll();
