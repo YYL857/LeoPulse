@@ -1,0 +1,109 @@
+import Foundation
+import Combine
+
+/// 与 PC 端 WebSocket 中继的最简客户端。
+/// 协议见 Shared/TaskActivityAttributes.swift 中的 RelayProtocol。
+@MainActor
+final class RelayClient: ObservableObject {
+
+    @Published var isConnected = false
+    @Published var statusText = "未连接"
+    @Published var lastError: String?
+
+    /// 收到 PC 推送的状态事件时回调
+    var onState: ((RelayProtocol.StateEvent) -> Void)?
+
+    private var task: URLSessionWebSocketTask?
+    private var session: URLSession?
+
+    func connect(to address: String) {
+        disconnect()
+        lastError = nil
+        guard let url = URL(string: address), let scheme = url.scheme,
+              scheme == "ws" || scheme == "wss" else {
+            statusText = "地址无效"
+            lastError = "请输入 ws:// 开头的地址，例如 ws://192.168.1.10:8765"
+            return
+        }
+        let config = URLSessionConfiguration.default
+        config.waitsForConnectivity = false
+        let s = URLSession(configuration: config)
+        session = s
+        let t = s.webSocketTask(with: url)
+        task = t
+        statusText = "连接中…"
+        t.resume()
+
+        // 用 ping 判断是否真正连上
+        t.sendPing { [weak self] error in
+            Task { @MainActor in
+                guard let self, self.task === t else { return }
+                if let error {
+                    self.isConnected = false
+                    self.statusText = "连接失败"
+                    self.lastError = error.localizedDescription
+                } else {
+                    self.isConnected = true
+                    self.statusText = "已连接"
+                }
+            }
+        }
+        listen(on: t)
+    }
+
+    func disconnect() {
+        task?.cancel(with: .goingAway, reason: nil)
+        task = nil
+        session?.invalidateAndCancel()
+        session = nil
+        isConnected = false
+        statusText = "未连接"
+    }
+
+    /// 向 PC 回传交互指令：approve / reject / reply / stop
+    func send(action: String, text: String? = nil) {
+        guard let task else { return }
+        let payload = RelayProtocol.CommandEvent(event: "command", action: action, text: text)
+        guard let data = try? JSONEncoder().encode(payload),
+              let json = String(data: data, encoding: .utf8) else { return }
+        task.send(.string(json)) { [weak self] error in
+            guard let error else { return }
+            Task { @MainActor in
+                self?.lastError = "发送失败：\(error.localizedDescription)"
+            }
+        }
+    }
+
+    private func listen(on task: URLSessionWebSocketTask) {
+        task.receive { [weak self] result in
+            Task { @MainActor in
+                guard let self, self.task === task else { return }
+                switch result {
+                case .success(let message):
+                    self.isConnected = true
+                    self.statusText = "已连接"
+                    switch message {
+                    case .string(let text):
+                        self.decode(text)
+                    case .data(let data):
+                        if let text = String(data: data, encoding: .utf8) { self.decode(text) }
+                    @unknown default:
+                        break
+                    }
+                    self.listen(on: task)
+                case .failure(let error):
+                    self.isConnected = false
+                    self.statusText = "连接断开"
+                    self.lastError = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    private func decode(_ text: String) {
+        guard let data = text.data(using: .utf8),
+              let event = try? JSONDecoder().decode(RelayProtocol.StateEvent.self, from: data),
+              event.event == "state" else { return }
+        onState?(event)
+    }
+}

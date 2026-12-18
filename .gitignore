@@ -1,0 +1,22 @@
+# 构建产物
+build/
+DerivedData/
+Payload/
+*.ipa
+*.xcarchive
+
+# Xcode
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+xcuserdata/
+*.xcuserstate
+
+# macOS / 系统
+.DS_Store
+__MACOSX/
+Thumbs.db
+
+# 编辑器
+.idea/
+.vscode/
+*.swp
