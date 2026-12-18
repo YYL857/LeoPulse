@@ -22,8 +22,8 @@ jobs:
       - name: Build (unsigned)
         run: |
           xcodebuild \
-            -project RemoteShell.xcodeproj \
-            -scheme RemoteShell \
+            -project LeoPulse.xcodeproj \
+            -scheme LeoPulse \
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
@@ -36,13 +36,13 @@ jobs:
       - name: Package IPA
         run: |
           mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/RemoteShell.app Payload/
-          zip -qr RemoteShell.ipa Payload
-          ls -lh RemoteShell.ipa
+          cp -R build/Build/Products/Release-iphoneos/LeoPulse.app Payload/
+          zip -qr LeoPulse.ipa Payload
+          ls -lh LeoPulse.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: RemoteShell-unsigned-ipa
-          path: RemoteShell.ipa
+          name: LeoPulse-unsigned-ipa
+          path: LeoPulse.ipa
           if-no-files-found: error

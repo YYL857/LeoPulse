@@ -69,7 +69,7 @@ struct ContentView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("RemoteShell")
+            Text("LeoPulse")
                 .font(.system(size: 30, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
             Text("WorkBuddy 任务状态 · 手机端壳子")

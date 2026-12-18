@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct RemoteShellApp: App {
+struct LeoPulseApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()

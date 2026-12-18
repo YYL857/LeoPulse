@@ -3,7 +3,7 @@ import WidgetKit
 import SwiftUI
 
 @main
-struct RemoteShellWidgetBundle: WidgetBundle {
+struct LeoPulseWidgetBundle: WidgetBundle {
     var body: some Widget {
         TaskActivityWidget()
     }
@@ -31,7 +31,7 @@ struct TaskActivityWidget: Widget {
                                 .foregroundStyle(context.state.status.tint)
                         }
                         VStack(alignment: .leading, spacing: 1) {
-                            Text("RemoteShell")
+                            Text("LeoPulse")
                                 .font(.caption2)
                                 .foregroundStyle(.white.opacity(0.5))
                             Text(context.state.status.label)
@@ -104,7 +104,7 @@ struct TaskActivityWidget: Widget {
                 }
             }
             .keylineTint(context.state.status.tint)
-            .widgetURL(URL(string: "remoteshell://task"))
+            .widgetURL(URL(string: "leopulse://task"))
         }
     }
 }
@@ -127,7 +127,7 @@ struct LockScreenLiveView: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text("RemoteShell")
+                    Text("LeoPulse")
                         .font(.caption2)
                         .foregroundStyle(.white.opacity(0.5))
                     Text(state.status.label)
