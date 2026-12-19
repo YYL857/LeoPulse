@@ -1,4 +1,5 @@
 import AVFoundation
+import AudioToolbox
 import Foundation
 
 /// 后台音频保活：
@@ -49,20 +50,25 @@ final class AudioKeepAlive {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
-    /// 本机提示音：不依赖系统通知的展示/亮屏，只要保活会话还在就能立刻出声。
-    /// 返回是否真的开始播放。
+    /// 本机提示音 + 震动：不依赖系统通知的展示/亮屏，只要保活会话还在就能立刻出声、震动。
+    /// 返回一段诊断描述（播放是否成功、媒体音量、是否在播）。
     @discardableResult
-    func playChime() -> Bool {
+    func playChime() -> String {
+        var ok = false
+        var playing = false
         do {
             let p = try AVAudioPlayer(data: Self.chimeWAV())
             p.volume = 1.0
             p.prepareToPlay()
-            let ok = p.play()
+            ok = p.play()
             chimePlayer = p
-            return ok
+            playing = p.isPlaying
         } catch {
-            return false
+            ok = false
         }
+        AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
+        let vol = AVAudioSession.sharedInstance().outputVolume
+        return "chime=\(ok) playing=\(playing) vol=\(String(format: "%.2f", vol))"
     }
 
     @objc private func handleInterruption(_ note: Notification) {

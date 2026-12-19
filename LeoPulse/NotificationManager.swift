@@ -92,10 +92,6 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         }
         lastKey = key
         content.body = detail.isEmpty ? title : "\(title)\n\(detail)"
-        // 等待类通知标记为时效性（有该权限时会穿透专注/静默策略，没有权限时系统按普通通知处理）
-        if status == .waitingReply || status == .waitingApproval {
-            content.interruptionLevel = .timeSensitive
-        }
         let identifier = UUID().uuidString
         // 不用 trigger:nil（立即提交），改为 1 秒后由系统通知调度器投递：
         // 走系统调度路径，避免后台常驻音频时“立即提交”类通知展示时机异常
