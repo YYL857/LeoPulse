@@ -12,7 +12,7 @@ struct ContentView: View {
     @State private var startedAt = Date()
     @State private var waitingSince: Date?
     @State private var replyText = ""
-    @State private var relayAddress = "ws://192.168.1.10:8765"
+    @AppStorage("relayAddress") private var relayAddress = ""
     @State private var showSettings = false
     @State private var toast: String?
 
@@ -56,7 +56,12 @@ struct ContentView: View {
                     .allowsHitTesting(false)
             }
         }
-        .onAppear(perform: wireRelay)
+        .onAppear {
+            wireRelay()
+            if !relayAddress.isEmpty && !relay.isConnected {
+                relay.connect(to: relayAddress)
+            }
+        }
         .sheet(isPresented: $showSettings) {
             SettingsSheet(
                 relay: relay,
@@ -109,18 +114,13 @@ struct ContentView: View {
 
     private var pickerRow: some View {
         HStack(spacing: 10) {
-            Menu {
-                ForEach(Array(demoStates.enumerated()), id: \.offset) { _, item in
-                    Button {
-                        applyDemo(item.0)
-                    } label: {
-                        Label(item.1, systemImage: item.0.symbol)
-                    }
-                }
+            Button {
+                showToast("任务状态由电脑端 WorkBuddy 自动上报")
             } label: {
                 pillLabel(icon: "waveform.path.ecg", iconDark: true, name: "WorkBuddy", chevron: "chevron.up.chevron.down")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel("WorkBuddy 状态自动上报")
 
             Button {
                 showSettings = true
@@ -685,7 +685,7 @@ struct SettingsSheet: View {
                 Section("任务标题") {
                     TextField("任务标题", text: $taskTitle)
                 }
-                Section("本机演示（不连电脑也能测灵动岛）") {
+                Section("调试：模拟状态（仅测试界面，不是真实任务）") {
                     ForEach(Array(demos.enumerated()), id: \.offset) { _, item in
                         Button(item.1) {
                             onDemo(item.0, item.0.detailText)
@@ -693,7 +693,7 @@ struct SettingsSheet: View {
                     }
                 }
                 Section {
-                    Text("说明：免费签名仅在 App 前台 / 本地更新实时活动；实时活动的流体效果受系统限制为静态渐变。")
+                    Text("日常使用：电脑端开着 LeoPulse 中继（relay.py）与 WorkBuddy，状态会自动推送到本 App。下方模拟按钮只用于调试界面，不影响真实任务。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
