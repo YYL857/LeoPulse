@@ -499,6 +499,9 @@ struct ContentView: View {
             } else if event.status == .running || event.status == .idle || event.status == .done {
                 waitingSince = nil
             }
+            // 实验：等待类状态期间暂停极光推帧，避免高频实时活动更新干扰锁屏通知展示
+            let waitingNow = event.status == .waitingReply || event.status == .waitingApproval
+            activity.setFlowPaused(waitingNow)
             let next = TaskActivityAttributes.ContentState(
                 status: event.status,
                 detail: detail,

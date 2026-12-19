@@ -106,7 +106,21 @@ final class LiveActivityController: ObservableObject {
         return c
     }
 
+    private var flowPaused = false
+
+    /// 等待回复/审批期间暂停极光推帧（实验：避免每 0.25 秒的实时活动更新影响锁屏通知展示）
+    func setFlowPaused(_ paused: Bool) {
+        guard paused != flowPaused else { return }
+        flowPaused = paused
+        if paused {
+            stopFlow()
+        } else if activity != nil {
+            startFlow()
+        }
+    }
+
     private func startFlow() {
+        guard !flowPaused else { return }
         stopFlow()
         flowStart = Date()
         let timer = Timer(timeInterval: flowTick, repeats: true) { [weak self] _ in
@@ -122,7 +136,7 @@ final class LiveActivityController: ObservableObject {
     }
 
     private func tickFlow() async {
-        guard flowEnabled, let activity, let latest = latestState else { return }
+        guard !flowPaused, flowEnabled, let activity, let latest = latestState else { return }
         await activity.update(ActivityContent(state: withPhase(latest), staleDate: nil))
     }
 }
