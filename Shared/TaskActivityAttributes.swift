@@ -50,12 +50,15 @@ struct TaskActivityAttributes: ActivityAttributes {
         var detail: String
         var startedAt: Date
         var waitingSince: Date?
+        /// 电脑端主机名（由中继下发，例如 P15）
+        var device: String?
 
-        init(status: TaskStatus, detail: String, startedAt: Date = Date(), waitingSince: Date? = nil) {
+        init(status: TaskStatus, detail: String, startedAt: Date = Date(), waitingSince: Date? = nil, device: String? = nil) {
             self.status = status
             self.detail = detail
             self.startedAt = startedAt
             self.waitingSince = waitingSince
+            self.device = device
         }
     }
 
@@ -72,6 +75,8 @@ enum RelayProtocol {
         var title: String
         var status: TaskStatus
         var detail: String?
+        /// 电脑端主机名
+        var device: String?
     }
 
     /// 手机 -> PC：用户交互回传

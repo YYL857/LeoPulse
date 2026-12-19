@@ -121,6 +121,11 @@ struct LockScreenLiveView: View {
     let title: String
     let state: TaskActivityAttributes.ContentState
 
+    private var deviceLabel: String {
+        if let d = state.device, !d.isEmpty { return d }
+        return "我的电脑"
+    }
+
     var body: some View {
         let palette = state.status.fluid
         VStack(alignment: .leading, spacing: 0) {
@@ -168,7 +173,7 @@ struct LockScreenLiveView: View {
                 HStack(spacing: 4) {
                     Image(systemName: "laptopcomputer")
                         .font(.system(size: 10))
-                    Text("MacBook Air")
+                    Text(deviceLabel)
                         .font(.system(size: 11))
                 }
                 .foregroundStyle(.white.opacity(0.55))

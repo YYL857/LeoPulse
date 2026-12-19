@@ -13,6 +13,7 @@ struct ContentView: View {
     @State private var waitingSince: Date?
     @State private var replyText = ""
     @AppStorage("relayAddress") private var relayAddress = ""
+    @AppStorage("deviceName") private var deviceName = "我的电脑"
     @State private var showSettings = false
     @State private var toast: String?
 
@@ -21,7 +22,8 @@ struct ContentView: View {
             status: status,
             detail: detail,
             startedAt: startedAt,
-            waitingSince: waitingSince
+            waitingSince: waitingSince,
+            device: deviceName
         )
     }
 
@@ -125,7 +127,7 @@ struct ContentView: View {
             Button {
                 showSettings = true
             } label: {
-                pillLabel(icon: "laptopcomputer", iconDark: false, name: "MacBook Air", chevron: "chevron.up.chevron.down")
+                pillLabel(icon: "laptopcomputer", iconDark: false, name: deviceName, chevron: "chevron.up.chevron.down")
             }
             .buttonStyle(PressableStyle())
             .accessibilityLabel("PC 中继设置")
@@ -420,7 +422,8 @@ struct ContentView: View {
             status: new,
             detail: detail,
             startedAt: startedAt,
-            waitingSince: waitingSince
+            waitingSince: waitingSince,
+            device: deviceName
         )
         if activity.isActive {
             Task { await activity.update(state: snapshot) }
@@ -433,6 +436,7 @@ struct ContentView: View {
         relay.onState = { event in
             taskTitle = event.title
             if let d = event.detail { detail = d }
+            if let dev = event.device, !dev.isEmpty { deviceName = dev }
             if event.status.needsAttention {
                 waitingSince = Date()
             } else if event.status == .running {
@@ -442,7 +446,8 @@ struct ContentView: View {
                 status: event.status,
                 detail: detail,
                 startedAt: startedAt,
-                waitingSince: waitingSince
+                waitingSince: waitingSince,
+                device: deviceName
             )
             if activity.isActive {
                 status = event.status
