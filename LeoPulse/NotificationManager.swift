@@ -8,6 +8,8 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
 
     private var lastKey = ""
     private(set) var authGranted = false
+    /// 把诊断文本回传中继（由 ContentView 注入），只用于排查通知为何不弹
+    var onDiag: ((String) -> Void)?
 
     private override init() {
         super.init()
@@ -17,18 +19,49 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         UNUserNotificationCenter.current().delegate = self
     }
 
+    private func diag(_ text: String) {
+        let cb = onDiag
+        DispatchQueue.main.async { cb?(text) }
+    }
+
     /// 允许 App 在前台时也显示通知横幅（默认前台会被系统静默吞掉）
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
+        diag("willPresent \(notification.request.content.title)")
         completionHandler([.banner, .sound])
+    }
+
+    /// 用户点开通知时回报，确认通知确实弹出过
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        diag("tap \(response.notification.request.content.title)")
+        completionHandler()
     }
 
     func requestAuthorization() {
         installDelegate()
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { [weak self] granted, _ in
+            Task { @MainActor in
+                self?.authGranted = granted
+                self?.refreshAuth()
+            }
+        }
+    }
+
+    /// 读系统通知设置并回报中继：区分「没授权 / 只进通知中心不弹横幅 / 完全正常」
+    func refreshAuth() {
+        UNUserNotificationCenter.current().getNotificationSettings { [weak self] st in
+            let granted = st.authorizationStatus == .authorized
+                || st.authorizationStatus == .provisional
+                || st.authorizationStatus == .ephemeral
+            let summary = "authRaw=\(st.authorizationStatus.rawValue) alert=\(st.alertSetting.rawValue) sound=\(st.soundSetting.rawValue) nc=\(st.notificationCenterSetting.rawValue) lock=\(st.lockScreenSetting.rawValue) style=\(st.alertStyle.rawValue) ts=\(st.timeSensitiveSetting.rawValue) preview=\(st.showPreviewsSetting.rawValue)"
+            self?.diag("settings granted=\(granted) \(summary)")
             Task { @MainActor in self?.authGranted = granted }
         }
     }
@@ -59,8 +92,17 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         }
         lastKey = key
         content.body = detail.isEmpty ? title : "\(title)\n\(detail)"
-        let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
-        UNUserNotificationCenter.current().add(request)
+        let identifier = UUID().uuidString
+        let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
+        let rid = status.rawValue
+        UNUserNotificationCenter.current().add(request) { [weak self] error in
+            // 系统受理结果：err 非空说明提交被拒
+            self?.diag("add-done \(rid) err=\(error?.localizedDescription ?? "-")")
+            UNUserNotificationCenter.current().getDeliveredNotifications { items in
+                let mine = items.filter { $0.request.identifier == identifier }.count
+                self?.diag("delivered total=\(items.count) mine=\(mine)")
+            }
+        }
         return true
     }
 }

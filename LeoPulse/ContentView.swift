@@ -64,6 +64,9 @@ struct ContentView: View {
             }
         }
         .onAppear {
+            NotificationManager.shared.onDiag = { text in
+                Task { @MainActor in relay.sendDiag("NOTIF " + text) }
+            }
             NotificationManager.shared.requestAuthorization()
             isForeground = scenePhase == .active
             wireRelay()
@@ -76,6 +79,7 @@ struct ContentView: View {
             // 回到前台时补建实时活动：iOS 不允许后台“新建”实时活动，只允许更新已有活动
             if phase == .active {
                 ensureLiveActivity()
+                NotificationManager.shared.refreshAuth()
             }
         }
         .onChange(of: status) { _, newStatus in
@@ -481,18 +485,17 @@ struct ContentView: View {
                 return
             }
             if isForeground {
-                // 前台：轻微触感反馈，不打扰
+                // 前台：触感反馈 + 通知横幅（willPresent 已允许前台展示横幅）
                 if event.status == .waitingReply || event.status == .waitingApproval {
                     UINotificationFeedbackGenerator().notificationOccurred(.warning)
                 } else if event.status == .done {
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                 }
-                relay.sendDiag("fg \(event.status.rawValue) haptic")
-            } else {
-                // 后台（静音保活运行中）：由本机直接弹通知，不用打开 App
-                let posted = NotificationManager.shared.notify(for: event.status, title: event.title, detail: detail)
-                relay.sendDiag("bg \(event.status.rawValue) notify=\(posted) auth=\(NotificationManager.shared.authGranted)")
             }
+            // 不分前后台一律提交通知：否则「何时该弹」多了一个分支，前台误判就直接漏弹
+            let posted = NotificationManager.shared.notify(for: event.status, title: event.title, detail: detail)
+            let where_ = isForeground ? "fg" : "bg"
+            relay.sendDiag("\(where_) \(event.status.rawValue) notify=\(posted) auth=\(NotificationManager.shared.authGranted) app=\(UIApplication.shared.applicationState.rawValue)")
         }
     }
 }
