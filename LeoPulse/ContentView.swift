@@ -87,9 +87,6 @@ struct ContentView: View {
             if phase == .active {
                 ensureLiveActivity()
                 NotificationManager.shared.refreshAuth()
-                // 回到前台能看到界面了，停止后台等待提醒与重发
-                AudioKeepAlive.shared.stopAlertLoop()
-                NotificationManager.shared.stopWaitingResend()
             }
         }
         .onChange(of: status) { _, newStatus in
@@ -522,29 +519,17 @@ struct ContentView: View {
 
             guard event.status != prev else { return }
             if isForeground {
-                // 前台：触感反馈 + 通知横幅（willPresent 已允许前台展示横幅）
+                // 前台触感反馈
                 if event.status == .waitingReply || event.status == .waitingApproval {
                     UINotificationFeedbackGenerator().notificationOccurred(.warning)
                 } else if event.status == .done {
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                 }
             }
-            // 后台等待类状态：循环告警音 + 每 2 秒重发同一标识的等待通知（反复“尝试展示”），
-            // 不再假设「提交一次系统就会准时展示」；收到新状态/回到前台/断连才停
-            let isWaiting = event.status == .waitingReply || event.status == .waitingApproval
-            var chimeInfo = ""
-            var posted = false
-            if !isForeground && isWaiting {
-                chimeInfo = AudioKeepAlive.shared.startAlertLoop()
-                NotificationManager.shared.startWaitingResend(for: event.status, title: event.title, detail: detail)
-                posted = true
-            } else {
-                posted = NotificationManager.shared.notify(for: event.status, title: event.title, detail: detail)
-                AudioKeepAlive.shared.stopAlertLoop()
-                NotificationManager.shared.stopWaitingResend()
-            }
+            // 状态变化时只提交一次本地通知（不做任何重发/连续提醒）
+            let posted = NotificationManager.shared.notify(for: event.status, title: event.title, detail: detail)
             let where_ = isForeground ? "fg" : "bg"
-            relay.sendDiag("\(where_) \(event.status.rawValue) notify=\(posted) auth=\(NotificationManager.shared.authGranted) app=\(UIApplication.shared.applicationState.rawValue) \(chimeInfo)")
+            relay.sendDiag("\(where_) \(event.status.rawValue) notify=\(posted) auth=\(NotificationManager.shared.authGranted) app=\(UIApplication.shared.applicationState.rawValue)")
         }
     }
 }
