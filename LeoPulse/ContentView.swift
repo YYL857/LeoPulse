@@ -448,7 +448,10 @@ struct ContentView: View {
             }
             relay.sendDiag("rx \(event.status.rawValue) active=\(wasActive)->\(activity.isActive) err=\(activity.lastError ?? "-")")
 
-            guard event.status != prev else { return }
+            guard event.status != prev else {
+                relay.sendDiag("same \(event.status.rawValue) fg=\(isForeground) auth=\(NotificationManager.shared.authGranted)")
+                return
+            }
             if isForeground {
                 // 前台：轻微触感反馈，不打扰
                 if event.status == .waitingReply || event.status == .waitingApproval {
@@ -456,9 +459,11 @@ struct ContentView: View {
                 } else if event.status == .done {
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                 }
+                relay.sendDiag("fg \(event.status.rawValue) haptic")
             } else {
                 // 后台（静音保活运行中）：由本机直接弹通知，不用打开 App
-                NotificationManager.shared.notify(for: event.status, title: event.title, detail: detail)
+                let posted = NotificationManager.shared.notify(for: event.status, title: event.title, detail: detail)
+                relay.sendDiag("bg \(event.status.rawValue) notify=\(posted) auth=\(NotificationManager.shared.authGranted)")
             }
         }
     }
