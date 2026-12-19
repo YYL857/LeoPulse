@@ -54,7 +54,7 @@ targets:
     info:
       path: LeoPulseWidget/Info.plist
       properties:
-        CFBundleDisplayName: LeoPulse 活动
+        CFBundleDisplayName: LeoPulse Widget
         CFBundleShortVersionString: "1.0.0"
         CFBundleVersion: "1"
         NSExtension:
