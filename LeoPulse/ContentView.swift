@@ -539,7 +539,7 @@ struct ContentView: View {
                 // 实验：等待时先撤掉锁屏实时活动卡片，再提交等待通知——
                 // 验证“实时活动（等待态）占着锁屏时，通知被系统排队/压住，直到下一次实时活动更新（电脑端作答后状态切运行中）才露面”
                 Task { @MainActor in
-                    await activity.end(nil, dismissalPolicy: .immediate)
+                    await activity.end()
                     let p = NotificationManager.shared.notify(for: event.status, title: event.title, detail: detail)
                     relay.sendDiag("endLA posted=\(p) active=\(activity.isActive) app=\(UIApplication.shared.applicationState.rawValue)")
                 }
