@@ -179,8 +179,9 @@ struct ContentView: View {
 
     private func idleHero(available: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            HeroFlock()
+            LionParticleHero()
                 .frame(maxWidth: .infinity)
+                .frame(height: 300)
                 .padding(.top, 6)
             Spacer(minLength: 26)
             Text(relay.isConnected ? "等待你的指令" : "连接你的电脑")
@@ -554,61 +555,137 @@ extension TaskStatus {
 
 // MARK: - 组件
 
-/// 点阵像素狮：把 39×28 点阵的每个像素画成小圆点，得到印刷网点质感
-struct DotLionView: View {
-    var color: Color = Theme.ink.opacity(0.82)
-
-    var body: some View {
-        Canvas { context, size in
-            let cw = size.width / CGFloat(LionMark.cols)
-            let ch = size.height / CGFloat(LionMark.rows.count)
-            let d = min(cw, ch) * 0.74
-            var path = Path()
-            for (y, row) in LionMark.rows.enumerated() {
-                for (x, cell) in row.enumerated() where cell == "#" {
-                    let rect = CGRect(
-                        x: CGFloat(x) * cw + (cw - d) / 2,
-                        y: CGFloat(y) * ch + (ch - d) / 2,
-                        width: d,
-                        height: d
-                    )
-                    path.addEllipse(in: rect)
-                }
-            }
-            context.fill(path, with: .color(color))
-        }
-        .aspectRatio(CGFloat(LionMark.cols) / CGFloat(LionMark.rows.count), contentMode: .fit)
+/// 点阵狮 · 粒子律动主视觉（待命首页正中间的一只像素狮）
+/// 5 套律动随机轮换播放：每套各跑 2 圈，每轮把顺序重新打乱，避免总是同一套。
+/// 0 呼吸潮汐（中心向外晕散再聚拢） 1 星尘飘散（每个颗粒随机明灭漂移）
+/// 2 沙化波涌（自上而下逐行散开再复原） 3 斜风扫过（沿对角线扫过）
+/// 4 呼吸聚散（向中心收拢再舒展）
+struct LionParticleHero: View {
+    private struct Particle {
+        let dx: Double
+        let dy: Double
+        let ux: Double
+        let uy: Double
+        let w: Double
+        let x01: Double
+        let y01: Double
+        let phi: Double
+        let spd: Double
+        let ang: Double
+        let j1: Double
     }
-}
 
-/// 待命首页的点阵狮群：四只大小不一的点阵狮围成一圈，缓慢上下浮动
-struct HeroFlock: View {
-    @State private var bob = false
+    private static let periods: [Double] = [3.8, 2.9, 4.4, 4.0, 3.4]
+    private static let cyclesPerSegment: Double = 2
+    private static let roundLength: Double = periods.reduce(0, +) * cyclesPerSegment
+
+    private static func rnd(_ i: Int, _ s: Int) -> Double {
+        let n = sin(Double(i) * 127.1 + Double(s) * 311.7) * 43758.5453
+        return n - floor(n)
+    }
+
+    private static let particles: [Particle] = {
+        var out: [Particle] = []
+        let cols = Double(LionMark.cols)
+        let rows = Double(LionMark.rows.count)
+        for (y, row) in LionMark.rows.enumerated() {
+            for (x, cell) in row.enumerated() where cell == "#" {
+                let dx = (Double(x) + 0.5) / cols - 0.5
+                let dy = (Double(y) + 0.5) / rows - 0.5
+                let dist = hypot(dx, dy)
+                let len = max(dist, 1e-6)
+                out.append(Particle(
+                    dx: dx, dy: dy,
+                    ux: dx / len, uy: dy / len,
+                    w: min(1, dist / 0.70710678),
+                    x01: dx + 0.5, y01: dy + 0.5,
+                    phi: rnd(x * 131 + y * 7, 1),
+                    spd: 0.8 + 0.5 * rnd(x * 53 + y * 11, 2),
+                    ang: rnd(x * 17 + y * 89, 3) * 2 * .pi,
+                    j1: rnd(x * 41 + y * 3, 4) - 0.5
+                ))
+            }
+        }
+        return out
+    }()
+
+    private static func smooth(_ a: Double, _ b: Double, _ x: Double) -> Double {
+        let v = min(1, max(0, (x - a) / (b - a)))
+        return v * v * (3 - 2 * v)
+    }
+
+    /// 0 = 完整呈现 → 1 = 完全散掉（先散开、再缓缓聚回）
+    private static func envelope(_ c: Double) -> Double {
+        max(smooth(0.56, 0.94, c), 1 - smooth(0.0, 0.16, c))
+    }
+
+    private static func frac(_ v: Double) -> Double { v - floor(v) }
+
+    /// 返回：位移（以点距 cw 为单位）、缩放、透明度
+    private static func pose(_ pattern: Int, _ p: Particle, _ t: Double) -> (ox: Double, oy: Double, scale: Double, alpha: Double) {
+        switch pattern {
+        case 0:
+            let s = envelope(frac(t / 3.8 + p.w * 0.24))
+            return (p.ux * 4.0 * s, p.uy * 4.0 * s, 1 - 0.58 * s, 0.86 * (1 - s))
+        case 1:
+            let v = 0.5 - 0.5 * cos(2 * .pi * frac(t / 2.9 * p.spd + p.phi))
+            let s = 1 - v
+            return (cos(p.ang) * 1.9 * s, sin(p.ang) * 1.9 * s - 0.75 * s, 0.5 + 0.5 * v, 0.88 * (0.08 + 0.92 * v))
+        case 2:
+            let s = envelope(frac(t / 4.4 + p.y01 * 0.45 + p.j1 * 0.05))
+            return (p.ux * 3.5 * s + p.j1 * 1.5 * s, 5.5 * s, 1 - 0.60 * s, 0.86 * (1 - s))
+        case 3:
+            let s = envelope(frac(t / 4.0 + (p.x01 + p.y01) * 0.25))
+            return (3.7 * s + p.ux * 1.4 * s, 4.6 * s + p.j1 * 1.2 * s, 1 - 0.60 * s, 0.86 * (1 - s))
+        default:
+            let s = envelope(frac(t / 3.4))
+            return (-p.ux * 2.4 * s, -p.uy * 2.4 * s, 1 - 0.45 * s, 0.84 * (1 - 0.6 * s))
+        }
+    }
+
+    /// 当前时刻该播哪套律动、已播了多久
+    private static func schedule(at t: Double) -> (pattern: Int, local: Double) {
+        let r = floor(t / roundLength)
+        var rem = t - r * roundLength
+        let order = (0..<periods.count).sorted { rnd($0, Int(r)) < rnd($1, Int(r)) }
+        var pattern = order[0]
+        var local = rem
+        for idx in order {
+            let dur = periods[idx] * cyclesPerSegment
+            if rem < dur {
+                pattern = idx
+                local = rem
+                break
+            }
+            rem -= dur
+            local = rem
+        }
+        return (pattern, local)
+    }
 
     var body: some View {
-        ZStack {
-            DotLionView(color: Theme.ink.opacity(0.78))
-                .frame(width: 82)
-                .rotationEffect(.degrees(-14))
-                .offset(x: -22, y: bob ? -112 : -104)
-            DotLionView(color: Theme.ink.opacity(0.84))
-                .frame(width: 112)
-                .rotationEffect(.degrees(-38))
-                .offset(x: -100, y: bob ? -2 : -10)
-            DotLionView(color: Theme.ink.opacity(0.88))
-                .frame(width: 158)
-                .rotationEffect(.degrees(22))
-                .offset(x: 74, y: bob ? 22 : 12)
-            DotLionView(color: Theme.ink.opacity(0.82))
-                .frame(width: 104)
-                .rotationEffect(.degrees(-8))
-                .offset(x: -8, y: bob ? 110 : 100)
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: 300)
-        .onAppear {
-            withAnimation(.easeInOut(duration: 4.6).repeatForever(autoreverses: true)) {
-                bob = true
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+            Canvas { ctx, size in
+                let t = timeline.date.timeIntervalSinceReferenceDate
+                let (pattern, local) = Self.schedule(at: t)
+                let w = size.width
+                let h = size.height
+                let lionW = min(212.0, w - 16)
+                let cw = lionW / 39.0
+                let lionH = cw * 28.0
+                let r0 = cw * 0.37
+                let cx = w / 2
+                let cy = h / 2
+                let ink = Color(red: 20 / 255, green: 20 / 255, blue: 16 / 255)
+                for p in Self.particles {
+                    let pose = Self.pose(pattern, p, local)
+                    let radius = r0 * pose.scale
+                    if pose.alpha < 0.012 || radius < 0.06 { continue }
+                    let px = cx + p.dx * lionW + pose.ox * cw
+                    let py = cy + p.dy * lionH + pose.oy * cw
+                    let rect = CGRect(x: px - radius, y: py - radius, width: radius * 2, height: radius * 2)
+                    ctx.fill(Path(ellipseIn: rect), with: .color(ink.opacity(pose.alpha)))
+                }
             }
         }
     }
