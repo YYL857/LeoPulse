@@ -63,6 +63,12 @@ final class AudioKeepAlive {
     func startAlertLoop() -> String {
         var ok = false
         if alertPlayer == nil {
+            // 锁屏一段时间后系统可能已停用音频会话：先重新激活并确保保活循环仍在播，
+            // 否则 play() 会返回 true 却没有实际输出
+            let session = AVAudioSession.sharedInstance()
+            try? session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            try? session.setActive(true)
+            if let keep = player, !keep.isPlaying { keep.play() }
             do {
                 let p = try AVAudioPlayer(data: Self.alertPatternWAV())
                 p.numberOfLoops = -1

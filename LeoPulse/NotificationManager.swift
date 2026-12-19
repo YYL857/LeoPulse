@@ -80,10 +80,10 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         switch status {
         case .waitingReply:
             content.title = "💬 WorkBuddy 需要你回复"
-            content.sound = .default
+            content.sound = UNNotificationSound(named: UNNotificationSoundName("waiting_alert.wav"))
         case .waitingApproval:
             content.title = "✋ 等你审批"
-            content.sound = .default
+            content.sound = UNNotificationSound(named: UNNotificationSoundName("waiting_alert.wav"))
         case .failed:
             content.title = "⚠️ 任务中断"
             content.sound = .default
