@@ -488,10 +488,7 @@ struct ContentView: View {
             }
             relay.sendDiag("rx \(event.status.rawValue) active=\(wasActive)->\(activity.isActive) err=\(activity.lastError ?? "-")")
 
-            guard event.status != prev else {
-                relay.sendDiag("same \(event.status.rawValue) fg=\(isForeground) auth=\(NotificationManager.shared.authGranted)")
-                return
-            }
+            guard event.status != prev else { return }
             if isForeground {
                 // 前台：触感反馈 + 通知横幅（willPresent 已允许前台展示横幅）
                 if event.status == .waitingReply || event.status == .waitingApproval {

@@ -16,7 +16,9 @@ struct TaskActivityWidget: Widget {
                 title: context.attributes.taskTitle,
                 state: context.state
             )
-            .activityBackgroundTint(.black)
+            // 上下留出透明间距，让极光卡片和普通通知明显分开、不混在一起
+            .padding(.vertical, 12)
+            .activityBackgroundTint(.clear)
             .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
             let status = context.state.status

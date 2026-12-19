@@ -60,12 +60,13 @@ final class RelayClient: ObservableObject {
         startPing(for: t)
     }
 
-    /// 每 15 秒发一次 ping：及时发现“假在线”（系统把连接静默掐断但未报错），触发重连
+    /// 每 45 秒发一次 ping：及时发现“假在线”（系统把连接静默掐断但未报错），触发重连。
+    /// 间隔从 15 秒放宽到 45 秒：原来与中继的 20 秒 ping 叠加，平均每 8 秒就唤醒一次 Wi-Fi 射频，是后台常驻功耗的大头。
     private func startPing(for socket: URLSessionWebSocketTask) {
         pingTask?.cancel()
         pingTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 15_000_000_000)
+                try? await Task.sleep(nanoseconds: 45_000_000_000)
                 guard let self, self.task === socket, self.isConnected else { return }
                 await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
                     socket.sendPing { error in
