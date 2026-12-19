@@ -80,6 +80,8 @@ enum RelayProtocol {
         var detail: String?
         /// 电脑端主机名
         var device: String?
+        /// 助手本轮最终回复的一句话摘要（任务完成时由中继下发，供卡片展示）
+        var reply: String?
     }
 
     /// 手机 -> PC：用户交互回传

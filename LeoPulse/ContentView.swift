@@ -9,6 +9,7 @@ struct ContentView: View {
 
     @State private var taskTitle = "WorkBuddy"
     @State private var detail = "正在连接电脑中继…"
+    @State private var replySummary = ""
     @State private var status: TaskStatus = .idle
     @State private var startedAt = Date()
     @State private var waitingSince: Date?
@@ -216,6 +217,32 @@ struct ContentView: View {
                 .font(.system(size: 13.5))
                 .foregroundStyle(Theme.ink2)
                 .fixedSize(horizontal: false, vertical: true)
+
+            // 助手本轮回复摘要：只在「已完成」与「待命（保留上次）」时展示
+            if !replySummary.isEmpty && (status == .done || status == .idle) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(status == .idle ? "上次回复摘要" : "本次回复摘要")
+                        .font(.system(size: 10, weight: .semibold))
+                        .tracking(0.8)
+                        .foregroundStyle(Theme.ink3)
+                    Text(replySummary)
+                        .font(.system(size: 13.5, weight: .medium))
+                        .foregroundStyle(Theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(Theme.chipBg)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .stroke(Theme.hairline, lineWidth: 1)
+                )
+                .transition(.opacity)
+            }
 
             if let waitingSince, status.needsAttention {
                 HStack(spacing: 6) {
@@ -425,6 +452,7 @@ struct ContentView: View {
             taskTitle = event.title
             if let d = event.detail { detail = d }
             if let dev = event.device, !dev.isEmpty { deviceName = dev }
+            replySummary = event.reply ?? ""
             if event.status.needsAttention {
                 waitingSince = Date()
             } else if event.status == .running || event.status == .idle || event.status == .done {
