@@ -16,25 +16,27 @@ struct TaskActivityWidget: Widget {
                 title: context.attributes.taskTitle,
                 state: context.state
             )
-            .activityBackgroundTint(Color(red: 0.04, green: 0.07, blue: 0.09))
+            .activityBackgroundTint(.black)
             .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
-            DynamicIsland {
+            let status = context.state.status
+            let palette = status.fluid
+            return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     HStack(spacing: 8) {
                         ZStack {
                             Circle()
-                                .fill(context.state.status.tint.opacity(0.22))
+                                .fill(Color.white.opacity(0.12))
                                 .frame(width: 34, height: 34)
-                            Image(systemName: context.state.status.symbol)
+                            Image(systemName: status.symbol)
                                 .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(context.state.status.tint)
+                                .foregroundStyle(.white)
                         }
                         VStack(alignment: .leading, spacing: 1) {
                             Text("LeoPulse")
-                                .font(.caption2)
-                                .foregroundStyle(.white.opacity(0.5))
-                            Text(context.state.status.label)
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.55))
+                            Text(status.label)
                                 .font(.system(size: 14, weight: .semibold))
                                 .foregroundStyle(.white)
                         }
@@ -42,8 +44,8 @@ struct TaskActivityWidget: Widget {
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     Group {
-                        if context.state.status.isTerminal {
-                            Text(context.state.status == .done ? "完成" : "中断")
+                        if status.isTerminal {
+                            Text(status == .done ? "完成" : "中断")
                                 .font(.system(size: 13, weight: .semibold))
                         } else {
                             Text(context.state.startedAt, style: .timer)
@@ -51,7 +53,7 @@ struct TaskActivityWidget: Widget {
                         }
                     }
                     .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(context.state.status.tint)
+                    .foregroundStyle(palette.0)
                     .frame(maxWidth: 56, alignment: .trailing)
                 }
                 DynamicIslandExpandedRegion(.center) {
@@ -69,21 +71,26 @@ struct TaskActivityWidget: Widget {
                             .lineLimit(1)
                         Spacer(minLength: 0)
                         if let waitingSince = context.state.waitingSince, context.state.status.needsAttention {
-                            Text("等待 \(waitingSince, style: .relative)")
-                                .font(.caption2)
-                                .foregroundStyle(context.state.status.tint)
+                            HStack(spacing: 2) {
+                                Text("等待")
+                                    .font(.caption2)
+                                    .foregroundStyle(palette.0)
+                                Text(waitingSince, style: .relative)
+                                    .font(.caption2)
+                                    .foregroundStyle(palette.0)
+                            }
                         }
                     }
                     .padding(.top, 2)
                 }
             } compactLeading: {
-                Image(systemName: context.state.status.symbol)
+                Image(systemName: status.symbol)
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(context.state.status.tint)
+                    .foregroundStyle(palette.0)
             } compactTrailing: {
                 Group {
-                    if context.state.status.isTerminal {
-                        Image(systemName: context.state.status == .done ? "checkmark" : "xmark")
+                    if status.isTerminal {
+                        Image(systemName: status == .done ? "checkmark" : "xmark")
                             .font(.system(size: 12, weight: .bold))
                     } else {
                         Text(context.state.startedAt, style: .timer)
@@ -91,84 +98,143 @@ struct TaskActivityWidget: Widget {
                             .font(.system(size: 13, weight: .medium))
                     }
                 }
-                .foregroundStyle(context.state.status.tint)
+                .foregroundStyle(palette.0)
                 .frame(maxWidth: 46, alignment: .trailing)
             } minimal: {
                 ZStack {
                     Circle()
-                        .fill(context.state.status.tint.opacity(0.25))
+                        .fill(palette.0.opacity(0.25))
                         .frame(width: 26, height: 26)
-                    Image(systemName: context.state.status.symbol)
+                    Image(systemName: status.symbol)
                         .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(context.state.status.tint)
+                        .foregroundStyle(palette.0)
                 }
             }
-            .keylineTint(context.state.status.tint)
+            .keylineTint(palette.0)
             .widgetURL(URL(string: "leopulse://task"))
         }
     }
 }
 
-/// 锁屏 / 通知中心的实时活动卡片
+/// 锁屏 / 通知中心实时活动卡：烟熏黑玻璃 + 状态色极光 + 折射描边
 struct LockScreenLiveView: View {
     let title: String
     let state: TaskActivityAttributes.ContentState
 
     var body: some View {
-        HStack(spacing: 12) {
-            ZStack {
-                Circle()
-                    .fill(state.status.tint.opacity(0.24))
-                    .frame(width: 40, height: 40)
-                Image(systemName: state.status.symbol)
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(state.status.tint)
+        let palette = state.status.fluid
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                HStack(spacing: 5) {
+                    Image(systemName: "sparkle")
+                        .font(.system(size: 9, weight: .bold))
+                    Text("LeoPulse")
+                        .font(.system(size: 11, weight: .semibold))
+                }
+                .foregroundStyle(.white.opacity(0.65))
+                Spacer()
+                Group {
+                    if state.status.isTerminal {
+                        Text(state.status == .done ? "完成" : "中断")
+                    } else {
+                        Text(state.startedAt, style: .timer)
+                            .monospacedDigit()
+                    }
+                }
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.85))
             }
 
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text("LeoPulse")
-                        .font(.caption2)
-                        .foregroundStyle(.white.opacity(0.5))
-                    Text(state.status.label)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(state.status.tint)
-                }
+            HStack(spacing: 8) {
                 Text(title)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: 16.5, weight: .semibold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
+                Text(state.status.label)
+                    .font(.system(size: 11.5, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 3)
+                    .background(Color.white.opacity(0.14), in: Capsule())
+            }
+            .padding(.top, 7)
+
+            HStack {
                 Text(state.detail.isEmpty ? " " : state.detail)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.6))
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.white.opacity(0.62))
                     .lineLimit(1)
-            }
-
-            Spacer(minLength: 4)
-
-            Group {
-                if state.status.isTerminal {
-                    Text(state.status == .done ? "完成" : "中断")
-                        .font(.system(size: 13, weight: .semibold))
-                } else {
-                    Text(state.startedAt, style: .timer)
-                        .monospacedDigit()
-                        .font(.system(size: 15, weight: .medium))
+                Spacer(minLength: 6)
+                HStack(spacing: 4) {
+                    Image(systemName: "laptopcomputer")
+                        .font(.system(size: 10))
+                    Text("MacBook Air")
+                        .font(.system(size: 11))
                 }
+                .foregroundStyle(.white.opacity(0.55))
             }
-            .foregroundStyle(state.status.tint)
+            .padding(.top, 6)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-        .background(
-            LinearGradient(
-                colors: [
-                    state.status.tint.opacity(0.16),
-                    Color.white.opacity(0.03)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
+        .padding(.horizontal, 15)
+        .padding(.vertical, 13)
+        .background(LiquidGlassBackground(palette: palette))
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .stroke(
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(0.42),
+                            Color.white.opacity(0.06),
+                            palette.0.opacity(0.35),
+                            Color.white.opacity(0.26)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1
+                )
         )
+        .overlay(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .stroke(
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.2), .clear],
+                        startPoint: .top,
+                        endPoint: .center
+                    ),
+                    lineWidth: 1
+                )
+                .padding(1)
+        )
+    }
+}
+
+/// 烟熏玻璃底 + 三团状态色极光（实时活动内为静态快照，系统不支持连续流体动画）
+struct LiquidGlassBackground: View {
+    let palette: (Color, Color, Color)
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                Color(red: 9/255, green: 13/255, blue: 14/255)
+                Circle()
+                    .fill(palette.0.opacity(0.85))
+                    .frame(width: geo.size.width * 0.72, height: geo.size.width * 0.72)
+                    .blur(radius: 26)
+                    .offset(x: geo.size.width * 0.18, y: geo.size.height * 0.08)
+                Circle()
+                    .fill(palette.1.opacity(0.55))
+                    .frame(width: geo.size.width * 0.6, height: geo.size.width * 0.6)
+                    .blur(radius: 28)
+                    .offset(x: geo.size.width * 0.34, y: -geo.size.height * 0.28)
+                Circle()
+                    .fill(palette.2.opacity(0.32))
+                    .frame(width: geo.size.width * 0.45, height: geo.size.width * 0.45)
+                    .blur(radius: 24)
+                    .offset(x: -geo.size.width * 0.15, y: geo.size.height * 0.3)
+            }
+        }
+        .background(Color(red: 9/255, green: 13/255, blue: 14/255))
     }
 }

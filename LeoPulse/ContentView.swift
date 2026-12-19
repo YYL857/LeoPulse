@@ -1,19 +1,19 @@
 import SwiftUI
 
+// MARK: - 主界面（暖白纸张编辑风 + 赤狮徽）
+
 struct ContentView: View {
     @StateObject private var activity = LiveActivityController()
     @StateObject private var relay = RelayClient()
 
-    // 当前任务状态
     @State private var taskTitle = "整理本周工作周报"
     @State private var detail = "正在读取桌面文件…"
     @State private var status: TaskStatus = .running
     @State private var startedAt = Date()
     @State private var waitingSince: Date?
-
-    // 连接地址与回复输入
-    @State private var relayAddress = "ws://192.168.1.10:8765"
     @State private var replyText = ""
+    @State private var relayAddress = "ws://192.168.1.10:8765"
+    @State private var showSettings = false
 
     private var contentState: TaskActivityAttributes.ContentState {
         TaskActivityAttributes.ContentState(
@@ -26,319 +26,326 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            background
+            PaperBackground()
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    header
-                    statusCard
-                    interactionCard
-                    relayCard
-                    testCard
-                    footer
+                VStack(alignment: .leading, spacing: 0) {
+                    topBar
+                    pickerRow.padding(.top, 18)
+                    taskCard.padding(.top, 14)
+                    Spacer(minLength: 28)
+                    holdZone
                 }
-                .padding(.horizontal, 18)
-                .padding(.top, 12)
-                .padding(.bottom, 32)
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+                .padding(.bottom, 22)
+            }
+            .scrollIndicators(.hidden)
+        }
+        .preferredColorScheme(.light)
+        .onAppear(perform: wireRelay)
+        .sheet(isPresented: $showSettings) {
+            SettingsSheet(
+                relay: relay,
+                address: $relayAddress,
+                taskTitle: $taskTitle,
+                onDemo: { target, text in
+                    detail = text
+                    if !activity.isActive {
+                        startedAt = Date()
+                        waitingSince = target.needsAttention ? Date() : nil
+                        status = target
+                        activity.start(title: taskTitle, state: contentState)
+                    } else {
+                        updateState(target)
+                    }
+                }
+            )
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+        }
+    }
+
+    // MARK: 顶栏
+
+    private var topBar: some View {
+        HStack(alignment: .center) {
+            HStack(spacing: 7) {
+                LionMarkView()
+                    .frame(width: 31, height: 22)
+                Text("LeoPulse")
+                    .font(.custom("Georgia-BoldItalic", size: 26))
+                    .foregroundStyle(Theme.ink)
+            }
+            Spacer()
+            HStack(spacing: 16) {
+                Button {
+                    showSettings = true
+                } label: {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 19, weight: .regular))
+                        .foregroundStyle(Theme.ink.opacity(0.88))
+                }
+                .accessibilityLabel("设置与中继")
             }
         }
-        .onAppear(perform: wireRelay)
+        .padding(.top, 6)
     }
 
-    // MARK: - 背景
+    // MARK: 两个白色胶囊选择器
 
-    private var background: some View {
-        LinearGradient(
-            colors: [
-                Color(red: 0.03, green: 0.05, blue: 0.07),
-                Color(red: 0.02, green: 0.13, blue: 0.16)
-            ],
-            startPoint: .top,
-            endPoint: .bottom
+    private var pickerRow: some View {
+        HStack(spacing: 10) {
+            pill(icon: "waveform.path.ecg", iconDark: true, name: "WorkBuddy", chevron: "chevron.up.chevron.down")
+            pill(icon: "laptopcomputer", iconDark: false, name: "MacBook Air", chevron: "chevron.down")
+        }
+    }
+
+    private func pill(icon: String, iconDark: Bool, name: String, chevron: String) -> some View {
+        HStack(spacing: 8) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(iconDark ? Theme.ink : Theme.chipBg)
+                    .frame(width: 30, height: 30)
+                Image(systemName: icon)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(iconDark ? .white : Theme.ink)
+            }
+            Text(name)
+                .font(.system(size: 14.5, weight: .semibold))
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+            Spacer(minLength: 2)
+            Image(systemName: chevron)
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(Theme.ink3)
+        }
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity)
+        .frame(height: 52)
+        .background(
+            Capsule(style: .continuous)
+                .fill(Color.white)
+                .overlay(Capsule(style: .continuous).stroke(Theme.hairline, lineWidth: 1))
+                .shadow(color: Color.black.opacity(0.10), radius: 10, x: 0, y: 6)
         )
-        .ignoresSafeArea()
-        .overlay(alignment: .topTrailing) {
-            Circle()
-                .fill(status.tint.opacity(0.22))
-                .frame(width: 280, height: 280)
-                .blur(radius: 90)
-                .offset(x: 90, y: -70)
-        }
     }
 
-    // MARK: - 顶部
+    // MARK: 任务卡（压印纸张卡片）
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("LeoPulse")
-                .font(.system(size: 30, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
-            Text("WorkBuddy 任务状态 · 手机端壳子")
-                .font(.footnote)
-                .foregroundStyle(.white.opacity(0.55))
-        }
-        .padding(.top, 8)
-    }
-
-    // MARK: - 状态卡片
-
-    private var statusCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
+    private var taskCard: some View {
+        VStack(alignment: .leading, spacing: 9) {
             HStack {
-                Label {
-                    Text(status.label)
-                        .font(.system(size: 15, weight: .semibold))
-                } icon: {
-                    Image(systemName: status.symbol)
-                }
-                .foregroundStyle(status.tint)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(status.tint.opacity(0.14), in: Capsule())
-
+                Text("WORKBUDDY · 当前任务")
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .tracking(1.4)
+                    .foregroundStyle(Theme.ink3)
                 Spacer()
+                Text(startedAt, style: .timer)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.ink2)
+            }
 
-                if activity.isActive {
-                    Text("灵动岛已挂载")
-                        .font(.caption2)
-                        .foregroundStyle(.white.opacity(0.45))
-                }
+            HStack(spacing: 7) {
+                PulseDot(color: status.tint)
+                Text(status.label)
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(Theme.ink)
+                Spacer()
+                Text(status.stamp)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .tracking(0.3)
+                    .foregroundStyle(Theme.ink2)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Theme.ink.opacity(0.05), in: Capsule())
             }
 
             Text(taskTitle)
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(.white)
+                .font(.system(size: 21, weight: .bold))
+                .foregroundStyle(Theme.ink)
+                .padding(.top, 2)
 
-            if !detail.isEmpty {
-                Text(detail)
-                    .font(.subheadline)
-                    .foregroundStyle(.white.opacity(0.62))
-            }
+            Text(detail)
+                .font(.system(size: 13.5))
+                .foregroundStyle(Theme.ink2)
+                .fixedSize(horizontal: false, vertical: true)
 
-            HStack(spacing: 6) {
-                Image(systemName: "clock")
-                Text(startedAt, style: .timer)
-                    .monospacedDigit()
-                Spacer()
-                if let waitingSince, status.needsAttention {
-                    Text("等待 \(waitingSince, style: .relative)")
-                        .font(.caption)
-                        .foregroundStyle(status.tint.opacity(0.9))
+            if let waitingSince, status.needsAttention {
+                HStack(spacing: 6) {
+                    Circle().fill(status.tint).frame(width: 5, height: 5)
+                    Text("已等待 ").font(.system(size: 11.5, weight: .semibold))
+                    Text(waitingSince, style: .relative).font(.system(size: 11.5, weight: .semibold))
                 }
+                .foregroundStyle(status.tint)
             }
-            .font(.footnote)
-            .foregroundStyle(.white.opacity(0.5))
 
-            if let err = activity.lastError {
-                Text(err)
-                    .font(.caption)
-                    .foregroundStyle(Color(red: 1.0, green: 0.45, blue: 0.45))
+            if status == .running {
+                IndeterminateBar().padding(.top, 2)
+            }
+
+            actionArea.padding(.top, 6)
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(Theme.paperCard)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .stroke(Theme.hairline, lineWidth: 1)
+                )
+                .shadow(color: Color.black.opacity(0.12), radius: 18, x: 0, y: 12)
+        )
+        .overlay(alignment: .topTrailing) {
+            HalftoneCorner()
+                .frame(width: 120, height: 120)
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .allowsHitTesting(false)
+        }
+        .overlay {
+            if status.needsAttention {
+                AttentionRing(color: status.tint)
+                    .allowsHitTesting(false)
             }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard()
+        .animation(.spring(response: 0.4, dampingFraction: 0.78), value: status)
     }
 
-    // MARK: - 交互卡片
+    // MARK: 卡内操作区
 
     @ViewBuilder
-    private var interactionCard: some View {
-        if status == .waitingReply {
-            VStack(alignment: .leading, spacing: 12) {
-                sectionTitle("Agent 在等你回复")
-                HStack(spacing: 10) {
-                    TextField("输入回复内容…", text: $replyText)
-                        .textFieldStyle(.plain)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 10)
-                        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+    private var actionArea: some View {
+        switch status {
+        case .waitingReply:
+            HStack(spacing: 9) {
+                TextField("输入回复…", text: $replyText)
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(Theme.ink)
+                    .padding(.horizontal, 16)
+                    .frame(height: 44)
+                    .background(Theme.chipBg, in: Capsule())
+                    .overlay(Capsule().stroke(Theme.ink.opacity(0.08), lineWidth: 1))
+                    .submitLabel(.send)
+                    .onSubmit(sendReply)
+                Button(action: sendReply) {
+                    Image(systemName: "paperplane.fill")
+                        .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white)
-                    Button("发送") {
-                        let text = replyText.trimmingCharacters(in: .whitespacesAndNewlines)
-                        guard !text.isEmpty else { return }
-                        relay.send(action: "reply", text: text)
-                        replyText = ""
-                        detail = "已回复：\(text)"
-                        updateState(.running)
-                    }
-                    .buttonStyle(PillButtonStyle(tint: TaskStatus.waitingReply.tint))
+                        .frame(width: 44, height: 44)
+                        .background(Theme.ink, in: Circle())
+                }
+                .accessibilityLabel("发送回复")
+            }
+        case .waitingApproval:
+            HStack(spacing: 9) {
+                GhostButton(title: "拒绝") {
+                    relay.send(action: "reject")
+                    detail = "已拒绝该操作"
+                    updateState(.running)
+                }
+                InkButton(title: "批准执行") {
+                    relay.send(action: "approve")
+                    detail = "已批准，继续执行…"
+                    updateState(.running)
                 }
             }
-            .glassCard()
-        } else if status == .waitingApproval {
-            VStack(alignment: .leading, spacing: 12) {
-                sectionTitle("Agent 请求权限审批")
-                HStack(spacing: 10) {
-                    Button("拒绝") {
-                        relay.send(action: "reject")
-                        detail = "已拒绝该操作"
-                        updateState(.running)
-                    }
-                    .buttonStyle(PillButtonStyle(tint: Color(red: 1.0, green: 0.42, blue: 0.42)))
-                    Button("批准执行") {
-                        relay.send(action: "approve")
-                        detail = "已批准，继续执行…"
-                        updateState(.running)
-                    }
-                    .buttonStyle(PillButtonStyle(tint: TaskStatus.waitingApproval.tint))
+        case .failed:
+            HStack(spacing: 9) {
+                GhostButton(title: "停止任务") {
+                    relay.send(action: "stop")
+                    detail = "已停止任务"
+                    updateState(.done, keepDetail: true)
+                }
+                InkButton(title: "重试") {
+                    relay.send(action: "reply", text: "重试")
+                    detail = "收到重试指令，正在恢复…"
+                    updateState(.running, keepDetail: true)
                 }
             }
-            .glassCard()
-        } else if status == .failed {
-            VStack(alignment: .leading, spacing: 12) {
-                sectionTitle("任务中断，需要处理")
-                HStack(spacing: 10) {
-                    Button("停止任务") {
-                        relay.send(action: "stop")
-                        updateState(.done)
-                    }
-                    .buttonStyle(PillButtonStyle(tint: Color(red: 1.0, green: 0.42, blue: 0.42)))
-                    Button("重试") {
-                        relay.send(action: "reply", text: "重试")
-                        detail = "收到重试指令，正在恢复…"
-                        updateState(.running)
-                    }
-                    .buttonStyle(PillButtonStyle(tint: TaskStatus.running.tint))
-                }
-            }
-            .glassCard()
-        } else if status == .done {
-            HStack(spacing: 10) {
-                Image(systemName: "checkmark.seal.fill")
-                    .foregroundStyle(TaskStatus.done.tint)
+        case .done:
+            HStack(spacing: 9) {
+                Circle().fill(status.tint).frame(width: 8, height: 8)
                 Text("任务已完成")
-                    .font(.subheadline)
-                    .foregroundStyle(.white.opacity(0.8))
+                    .font(.system(size: 13.5, weight: .semibold))
+                    .foregroundStyle(Theme.ink)
                 Spacer()
                 Button("移除活动") {
                     Task { await activity.end() }
                 }
-                .font(.caption)
-                .foregroundStyle(.white.opacity(0.5))
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.ink3)
             }
-            .padding(14)
-            .glassCard()
+        case .running:
+            EmptyView()
         }
     }
 
-    // MARK: - 中继连接
+    // MARK: 底部黑色大胶囊
 
-    private var relayCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                sectionTitle("PC 中继")
-                Spacer()
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(relay.isConnected ? TaskStatus.done.tint : Color.white.opacity(0.3))
-                        .frame(width: 7, height: 7)
-                    Text(relay.statusText)
-                        .font(.caption2)
-                        .foregroundStyle(.white.opacity(0.55))
+    private var holdZone: some View {
+        VStack(spacing: 9) {
+            Button(action: primaryAction) {
+                HStack(spacing: 16) {
+                    WaveformView()
+                    Text(holdTitle)
+                        .font(.system(size: 17, weight: .semibold))
+                        .tracking(0.5)
+                        .foregroundStyle(.white)
+                    WaveformView()
                 }
+                .frame(maxWidth: .infinity)
+                .frame(height: 64)
+                .background(Theme.ink, in: Capsule())
+                .shadow(color: Color.black.opacity(0.28), radius: 14, x: 0, y: 10)
             }
+            .buttonStyle(.plain)
 
-            HStack(spacing: 10) {
-                TextField("ws://192.168.x.x:8765", text: $relayAddress)
-                    .textFieldStyle(.plain)
-                    .keyboardType(.URL)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 10)
-                    .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
-                    .foregroundStyle(.white)
-
-                Button(relay.isConnected ? "断开" : "连接") {
-                    if relay.isConnected {
-                        relay.disconnect()
-                    } else {
-                        relay.connect(to: relayAddress.trimmingCharacters(in: .whitespacesAndNewlines))
-                    }
-                }
-                .buttonStyle(PillButtonStyle(tint: relay.isConnected ? .white.opacity(0.55) : TaskStatus.running.tint))
-            }
-
-            if let err = relay.lastError {
-                Text(err)
-                    .font(.caption)
-                    .foregroundStyle(Color(red: 1.0, green: 0.45, blue: 0.45))
-            }
+            Text("免费签名版仅支持前台 / 本地更新实时活动 · 远程推送需付费开发者账号")
+                .font(.system(size: 10.5))
+                .foregroundStyle(Theme.ink3)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
         }
-        .glassCard()
     }
 
-    // MARK: - 本机测试
+    private var holdTitle: String {
+        if !activity.isActive && status == .done { return "移除活动" }
+        return status.holdTitle
+    }
 
-    private var testCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            sectionTitle("本机演示（不连电脑也能测）")
+    // MARK: 逻辑
 
-            TextField("任务标题", text: $taskTitle)
-                .textFieldStyle(.plain)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
-                .foregroundStyle(.white)
+    private func sendReply() {
+        let text = replyText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        replyText = ""
+        relay.send(action: "reply", text: text)
+        detail = "已回复：" + text
+        updateState(.running, keepDetail: true)
+    }
 
-            if !activity.isActive {
-                Button {
-                    startedAt = Date()
-                    waitingSince = nil
-                    activity.start(title: taskTitle, state: contentState)
-                } label: {
-                    Label("挂上灵动岛", systemImage: "sparkles")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(PillButtonStyle(tint: TaskStatus.running.tint, prominent: true))
-            }
-
-            HStack(spacing: 8) {
-                demoButton("运行中", status: .running, detail: "正在分析数据并生成结果…")
-                demoButton("等回复", status: .waitingReply, detail: "关于导出格式，需要你确认")
-                demoButton("等审批", status: .waitingApproval, detail: "即将执行 rm 命令，是否允许？")
-                demoButton("中断", status: .failed, detail: "调用工具超时，任务中断")
-                demoButton("完成", status: .done, detail: "周报已生成，共 3 页")
-            }
+    private func primaryAction() {
+        switch status {
+        case .running:
+            break
+        case .waitingReply:
+            break
+        case .waitingApproval:
+            relay.send(action: "approve")
+            detail = "已批准，继续执行…"
+            updateState(.running, keepDetail: true)
+        case .failed:
+            relay.send(action: "reply", text: "重试")
+            detail = "收到重试指令，正在恢复…"
+            updateState(.running, keepDetail: true)
+        case .done:
+            Task { await activity.end() }
         }
-        .glassCard()
     }
 
-    private func demoButton(_ title: String, status target: TaskStatus, detail text: String) -> some View {
-        Button(title) {
-            detail = text
-            if !activity.isActive {
-                startedAt = Date()
-                waitingSince = target.needsAttention ? Date() : nil
-                status = target
-                activity.start(title: taskTitle, state: contentState)
-            } else {
-                updateState(target)
-            }
-        }
-        .font(.caption.weight(.medium))
-        .foregroundStyle(target.tint)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 9)
-        .background(target.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
-    }
-
-    private var footer: some View {
-        Text("免费签名版仅支持前台/本地更新实时活动，远程推送需要付费开发者账号。")
-            .font(.caption2)
-            .foregroundStyle(.white.opacity(0.32))
-            .padding(.top, 4)
-    }
-
-    private func sectionTitle(_ text: String) -> some View {
-        Text(text)
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(.white.opacity(0.5))
-    }
-
-    // MARK: - 逻辑
-
-    private func updateState(_ new: TaskStatus) {
+    private func updateState(_ new: TaskStatus, keepDetail: Bool = false) {
+        if !keepDetail { detail = new.detailText }
         status = new
         if new.needsAttention {
             waitingSince = Date()
@@ -351,7 +358,11 @@ struct ContentView: View {
             startedAt: startedAt,
             waitingSince: waitingSince
         )
-        Task { await activity.update(state: snapshot) }
+        if activity.isActive {
+            Task { await activity.update(state: snapshot) }
+        } else {
+            activity.start(title: taskTitle, state: snapshot)
+        }
     }
 
     private func wireRelay() {
@@ -381,43 +392,242 @@ struct ContentView: View {
     }
 }
 
-// MARK: - 样式
-
-private struct GlassCardModifier: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(.white.opacity(0.055))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .stroke(.white.opacity(0.09), lineWidth: 1)
-                    )
-            )
+extension TaskStatus {
+    /// 各状态的默认明细文案
+    var detailText: String {
+        switch self {
+        case .running: return "正在读取桌面文件…"
+        case .waitingReply: return "关于导出格式，需要你确认"
+        case .waitingApproval: return "即将执行删除操作，是否允许？"
+        case .done: return "周报已生成，共 3 页"
+        case .failed: return "调用工具超时，任务中断"
+        }
     }
 }
 
-private extension View {
-    func glassCard() -> some View { modifier(GlassCardModifier()) }
+// MARK: - 组件
+
+/// 纸张背景：暖白底 + 细点阵 + 顶部微光
+struct PaperBackground: View {
+    var body: some View {
+        ZStack {
+            Theme.paper
+            Canvas { context, size in
+                let spacing: CGFloat = 9
+                var y: CGFloat = 4
+                while y < size.height {
+                    var x: CGFloat = 4
+                    while x < size.width {
+                        let rect = CGRect(x: x, y: y, width: 1.2, height: 1.2)
+                        context.fill(Path(ellipseIn: rect), with: .color(Theme.ink.opacity(0.055)))
+                        x += spacing
+                    }
+                    y += spacing
+                }
+            }
+            LinearGradient(colors: [Color.white.opacity(0.4), .clear], startPoint: .top, endPoint: .center)
+        }
+        .ignoresSafeArea()
+    }
 }
 
-private struct PillButtonStyle: ButtonStyle {
-    let tint: Color
-    var prominent = false
+/// 会扩散的状态圆点
+struct PulseDot: View {
+    let color: Color
+    @State private var animate = false
 
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(prominent ? Color.black.opacity(0.85) : tint)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(prominent ? tint : tint.opacity(0.14))
-            )
-            .opacity(configuration.isPressed ? 0.7 : 1)
+    var body: some View {
+        ZStack {
+            Circle().fill(color).frame(width: 8, height: 8)
+            Circle()
+                .stroke(color, lineWidth: 1.5)
+                .frame(width: 8, height: 8)
+                .scaleEffect(animate ? 2.1 : 0.6)
+                .opacity(animate ? 0 : 0.8)
+        }
+        .frame(width: 16, height: 16)
+        .onAppear {
+            withAnimation(.easeOut(duration: 1.9).repeatForever(autoreverses: false)) {
+                animate = true
+            }
+        }
+    }
+}
+
+/// 运行中的不确定进度条
+struct IndeterminateBar: View {
+    @State private var move = false
+    var body: some View {
+        GeometryReader { geo in
+            Capsule()
+                .fill(Theme.ink.opacity(0.07))
+                .overlay(alignment: .leading) {
+                    Capsule()
+                        .fill(Theme.ink)
+                        .frame(width: geo.size.width * 0.36)
+                        .offset(x: move ? geo.size.width * 0.98 : -geo.size.width * 0.4)
+                }
+                .clipShape(Capsule())
+                .onAppear {
+                    withAnimation(.easeInOut(duration: 1.5).repeatForever(autoreverses: false)) {
+                        move = true
+                    }
+                }
+        }
+        .frame(height: 3)
+    }
+}
+
+/// 等待状态时卡片外沿的呼吸光环
+struct AttentionRing: View {
+    let color: Color
+    @State private var dim = false
+    var body: some View {
+        RoundedRectangle(cornerRadius: 24, style: .continuous)
+            .stroke(color, lineWidth: 1.5)
+            .opacity(dim ? 0.5 : 0.12)
+            .onAppear {
+                withAnimation(.easeInOut(duration: 2.3).repeatForever(autoreverses: true)) {
+                    dim = true
+                }
+            }
+    }
+}
+
+/// 卡片右上角的半调网点装饰
+struct HalftoneCorner: View {
+    var body: some View {
+        Canvas { context, size in
+            let step: CGFloat = 7
+            for y in stride(from: 0, to: size.height, by: step) {
+                for x in stride(from: 0, to: size.width, by: step) {
+                    let dx = size.width - x
+                    let dy = y
+                    let dist = sqrt(dx * dx + dy * dy)
+                    let radius = max(0, 1 - dist / (size.width * 0.95))
+                    if radius > 0.05 {
+                        let r = CGRect(x: x, y: y, width: 1.4, height: 1.4)
+                        context.fill(Path(ellipseIn: r), with: .color(Theme.ink.opacity(Double(radius) * 0.38)))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// 底部按钮里的声波柱
+struct WaveformView: View {
+    @State private var animating = false
+    private let heights: [CGFloat] = [8, 16, 22, 14, 7]
+    var body: some View {
+        HStack(alignment: .center, spacing: 3) {
+            ForEach(Array(heights.enumerated()), id: \.offset) { index, h in
+                Capsule()
+                    .fill(Color.white)
+                    .frame(width: 3, height: h)
+                    .scaleEffect(y: animating ? (index % 2 == 0 ? 1.0 : 0.62) : (index % 2 == 0 ? 0.62 : 1.0), anchor: .center)
+                    .animation(.easeInOut(duration: 1.0).repeatForever(autoreverses: true).delay(Double(index) * 0.12), value: animating)
+            }
+        }
+        .frame(height: 22)
+        .onAppear { animating = true }
+    }
+}
+
+struct InkButton: View {
+    let title: String
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 13.5, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .frame(height: 44)
+                .background(Theme.ink, in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct GhostButton: View {
+    let title: String
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 13.5, weight: .semibold))
+                .foregroundStyle(Theme.ink)
+                .frame(maxWidth: .infinity)
+                .frame(height: 44)
+                .overlay(Capsule().stroke(Theme.ink.opacity(0.18), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - 设置 / 中继 Sheet
+
+struct SettingsSheet: View {
+    @ObservedObject var relay: RelayClient
+    @Binding var address: String
+    @Binding var taskTitle: String
+    let onDemo: (TaskStatus, String) -> Void
+
+    private let demos: [(TaskStatus, String)] = [
+        (.running, "运行中"),
+        (.waitingReply, "等回复"),
+        (.waitingApproval, "等审批"),
+        (.failed, "中断"),
+        (.done, "完成")
+    ]
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("PC 中继") {
+                    TextField("ws://192.168.x.x:8765", text: $address)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    HStack {
+                        Circle()
+                            .fill(relay.isConnected ? Color.green : Color.gray.opacity(0.4))
+                            .frame(width: 8, height: 8)
+                        Text(relay.statusText)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button(relay.isConnected ? "断开" : "连接") {
+                            if relay.isConnected {
+                                relay.disconnect()
+                            } else {
+                                relay.connect(to: address.trimmingCharacters(in: .whitespacesAndNewlines))
+                            }
+                        }
+                    }
+                    if let err = relay.lastError {
+                        Text(err).font(.caption).foregroundStyle(.red)
+                    }
+                }
+                Section("任务标题") {
+                    TextField("任务标题", text: $taskTitle)
+                }
+                Section("本机演示（不连电脑也能测灵动岛）") {
+                    ForEach(Array(demos.enumerated()), id: \.offset) { _, item in
+                        Button(item.1) {
+                            onDemo(item.0, item.0.detailText)
+                        }
+                    }
+                }
+                Section {
+                    Text("说明：免费签名仅在 App 前台 / 本地更新实时活动；实时活动的流体效果受系统限制为静态渐变。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle("LeoPulse")
+            .navigationBarTitleDisplayMode(.inline)
+        }
     }
 }
 
