@@ -6,12 +6,15 @@ import Foundation
 /// 循环播放一段完全静音的音频（与其它 App 音频混音，不外放、不打断音乐），
 /// 让 App 在锁屏 / 切到后台后不被 iOS 挂起，从而保持中继 WebSocket 在线、
 /// 实时活动与「等待回复」卡片可以持续更新。
+/// 等待回复/审批期间，同一会话里再循环播放一段「提示音 + 间隔」的告警音，保证手机持续可感知。
 final class AudioKeepAlive {
     static let shared = AudioKeepAlive()
 
     private var player: AVAudioPlayer?
     private var chimePlayer: AVAudioPlayer?
+    private var alertPlayer: AVAudioPlayer?
     private(set) var isRunning = false
+    private(set) var isAlerting = false
 
     private init() {
         NotificationCenter.default.addObserver(
@@ -51,32 +54,47 @@ final class AudioKeepAlive {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
-    // MARK: - 等待类提醒（连续提示音 + 震动，直到状态解除）
+    // MARK: - 等待类提醒（循环告警音 + 震动，直到状态解除）
 
-    private var alertTimer: Timer?
-
-    /// 等待回复/审批期间的持续提醒：立刻响一次，之后每 4 秒再响一次，
-    /// 直到收到新的状态、回到前台或断开连接。避免用户在电脑前忙着时错过首次提醒。
+    /// 循环告警：启动一个自带静音间隔的提示音循环播放器（2.6 秒一轮，内嵌四音提示音），
+    /// 由 AVAudioPlayer 自己循环，不依赖定时器/系统通知展示；只要保活会话活着就会一直响。
+    /// 直到收到新的状态、打开 App 或断开连接时由 stopAlertLoop() 停止。
     @discardableResult
     func startAlertLoop() -> String {
-        let info = playChime()
-        if alertTimer == nil {
-            let t = Timer(timeInterval: 4.0, repeats: true) { [weak self] _ in
-                _ = self?.playChime()
+        var ok = false
+        if alertPlayer == nil {
+            do {
+                let p = try AVAudioPlayer(data: Self.alertPatternWAV())
+                p.numberOfLoops = -1
+                p.volume = 1.0
+                p.prepareToPlay()
+                ok = p.play()
+                alertPlayer = p
+                isAlerting = true
+            } catch {
+                ok = false
             }
-            RunLoop.main.add(t, forMode: .common)
-            alertTimer = t
+            // 起始再加一层系统提示音与两下震动（能出声的通道尽量都试一遍）
+            AudioServicesPlayAlertSound(SystemSoundID(1007))
+            AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
+                AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
+            }
+        } else {
+            ok = alertPlayer?.isPlaying ?? false
         }
-        return info + " loop=on"
+        let vol = AVAudioSession.sharedInstance().outputVolume
+        let playing = alertPlayer?.isPlaying ?? false
+        return "chime=\(ok) playing=\(playing) vol=\(String(format: "%.2f", vol)) loop=on"
     }
 
     func stopAlertLoop() {
-        alertTimer?.invalidate()
-        alertTimer = nil
+        alertPlayer?.stop()
+        alertPlayer = nil
+        isAlerting = false
     }
 
-    /// 本机提示音 + 震动：不依赖系统通知的展示/亮屏，只要保活会话还在就能立刻出声、震动。
-    /// 返回一段诊断描述（播放是否成功、媒体音量、是否在播）。
+    /// 单次提示音 + 震动（保留给非循环场景使用）
     @discardableResult
     func playChime() -> String {
         var ok = false
@@ -91,11 +109,7 @@ final class AudioKeepAlive {
         } catch {
             ok = false
         }
-        // 连续两下震动，比单下更容易被注意到
         AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
-            AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
-        }
         let vol = AVAudioSession.sharedInstance().outputVolume
         return "chime=\(ok) playing=\(playing) vol=\(String(format: "%.2f", vol))"
     }
@@ -108,6 +122,7 @@ final class AudioKeepAlive {
         if type == .ended {
             try? AVAudioSession.sharedInstance().setActive(true)
             player?.play()
+            if isAlerting { alertPlayer?.play() }
         }
     }
 
@@ -128,22 +143,26 @@ final class AudioKeepAlive {
         return d
     }
 
-    /// 生成一段更醒目的四音提示音（A5→E6→A5→E6，约 0.55 秒）的 22.05kHz 16bit 单声道 WAV。
-    private static func chimeWAV() -> Data {
-        let sampleRate = 22050
+    /// 四音提示音采样（A5→E6→A5→E6，约 0.55 秒，22.05kHz 单声道）。
+    private static func chimeSamples(sampleRate: Double) -> [Int16] {
         let notes: [(freq: Double, dur: Double)] = [(880.0, 0.11), (1318.51, 0.11), (880.0, 0.11), (1318.51, 0.24)]
         var samples: [Int16] = []
         for note in notes {
-            let n = Int(Double(sampleRate) * note.dur)
+            let n = Int(sampleRate * note.dur)
             for i in 0..<n {
-                let t = Double(i) / Double(sampleRate)
-                let attack = min(1.0, Double(i) / (Double(sampleRate) * 0.006))
+                let t = Double(i) / sampleRate
+                let attack = min(1.0, Double(i) / (sampleRate * 0.006))
                 let release = max(0.0, 1.0 - Double(i) / Double(n))
                 let env = attack * release
                 let v = sin(2 * .pi * note.freq * t) * 0.94 * env
                 samples.append(Int16(max(-1.0, min(1.0, v)) * 32767))
             }
         }
+        return samples
+    }
+
+    /// 把 16bit 单声道采样封成 WAV Data。
+    private static func wavData(samples: [Int16], sampleRate: Int) -> Data {
         let dataSize = samples.count * 2
         var d = Data()
         func append(_ s: String) { d.append(contentsOf: Array(s.utf8)) }
@@ -158,5 +177,22 @@ final class AudioKeepAlive {
             withUnsafeBytes(of: &x) { d.append(contentsOf: $0) }
         }
         return d
+    }
+
+    /// 单段四音提示音（约 0.55 秒）。
+    private static func chimeWAV() -> Data {
+        let rate = 22050
+        return wavData(samples: chimeSamples(sampleRate: Double(rate)), sampleRate: rate)
+    }
+
+    /// 循环告警音：四音提示音 + 约 2.05 秒静音间隔 = 2.6 秒一轮（由播放器循环，每 2.6 秒自动再响一次）。
+    private static func alertPatternWAV() -> Data {
+        let rate = 22050
+        var samples = chimeSamples(sampleRate: Double(rate))
+        let total = Int(2.6 * Double(rate))
+        if samples.count < total {
+            samples.append(contentsOf: [Int16](repeating: 0, count: total - samples.count))
+        }
+        return wavData(samples: samples, sampleRate: rate)
     }
 }
