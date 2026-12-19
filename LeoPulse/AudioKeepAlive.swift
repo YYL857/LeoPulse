@@ -21,8 +21,6 @@ final class AudioKeepAlive {
     }
 
     func start() {
-        // 实验：暂停后台静音保活音频，验证“活跃的音频会话是否把锁定屏通知的展示压住”
-        return
         guard !isRunning else { return }
         do {
             let session = AVAudioSession.sharedInstance()

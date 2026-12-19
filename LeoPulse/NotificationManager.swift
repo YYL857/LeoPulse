@@ -93,10 +93,6 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         }
         lastKey = key
         content.body = detail.isEmpty ? title : "\(title)\n\(detail)"
-        // 等待类通知标记为时效性（可穿透专注/静默策略并亮屏响铃）
-        if status == .waitingReply || status == .waitingApproval {
-            content.interruptionLevel = .timeSensitive
-        }
         let identifier = UUID().uuidString
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)
         let request = UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)

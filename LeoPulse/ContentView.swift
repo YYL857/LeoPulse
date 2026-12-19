@@ -499,15 +499,6 @@ struct ContentView: View {
             } else if event.status == .running || event.status == .idle || event.status == .done {
                 waitingSince = nil
             }
-            // 实验：等待类状态期间暂停极光推帧，避免高频实时活动更新干扰锁屏通知展示
-            let waitingNow = event.status == .waitingReply || event.status == .waitingApproval
-            activity.setFlowPaused(waitingNow)
-            // 后台等待：通知落地后补几次实时活动刷新来点亮锁屏
-            if waitingNow && !isForeground {
-                activity.scheduleWakeUps()
-            } else {
-                activity.cancelWakeUps()
-            }
             let next = TaskActivityAttributes.ContentState(
                 status: event.status,
                 detail: detail,
@@ -534,16 +525,6 @@ struct ContentView: View {
                 } else if event.status == .done {
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
                 }
-            }
-            if waitingNow && !isForeground {
-                // 实验：等待时先撤掉锁屏实时活动卡片，再提交等待通知——
-                // 验证“实时活动（等待态）占着锁屏时，通知被系统排队/压住，直到下一次实时活动更新（电脑端作答后状态切运行中）才露面”
-                Task { @MainActor in
-                    await activity.end()
-                    let p = NotificationManager.shared.notify(for: event.status, title: event.title, detail: detail)
-                    relay.sendDiag("endLA posted=\(p) active=\(activity.isActive) app=\(UIApplication.shared.applicationState.rawValue)")
-                }
-                return
             }
             // 状态变化时只提交一次本地通知（不做任何重发/连续提醒）
             let posted = NotificationManager.shared.notify(for: event.status, title: event.title, detail: detail)
@@ -878,7 +859,7 @@ struct GhostButton: View {
 struct SettingsSheet: View {
     @ObservedObject var relay: RelayClient
     @Binding var address: String
-    @AppStorage("auroraFlow") private var auroraFlow = false
+    @AppStorage("auroraFlow") private var auroraFlow = true
 
     var body: some View {
         NavigationStack {
