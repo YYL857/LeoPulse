@@ -4,6 +4,7 @@ extension TaskStatus {
     /// 状态主色（浅色纸张界面上的圆点、文字、按钮用色）
     var tint: Color {
         switch self {
+        case .idle: return Color(red: 128/255, green: 150/255, blue: 140/255)
         case .running: return Color(red: 46/255, green: 158/255, blue: 134/255)
         case .waitingReply: return Color(red: 194/255, green: 138/255, blue: 28/255)
         case .waitingApproval: return Color(red: 122/255, green: 91/255, blue: 214/255)
@@ -15,6 +16,7 @@ extension TaskStatus {
     /// 任务卡右上角的英文小标签
     var stamp: String {
         switch self {
+        case .idle: return "STANDBY"
         case .running: return "EXECUTING"
         case .waitingReply: return "NEEDS REPLY"
         case .waitingApproval: return "NEEDS APPROVAL"
@@ -26,17 +28,22 @@ extension TaskStatus {
     /// 底部黑色大按钮的标题
     var holdTitle: String {
         switch self {
+        case .idle: return "待命中"
         case .running: return "任务运行中"
         case .waitingReply: return "回复 Agent"
         case .waitingApproval: return "批准执行"
         case .failed: return "重试任务"
-        case .done: return "完成 · 移除活动"
+        case .done: return "已完成"
         }
     }
 
     /// 液态玻璃流体极光配色：主色 / 副色 / 浅高光
     var fluid: (Color, Color, Color) {
         switch self {
+        case .idle:
+            return (Color(red: 132/255, green: 196/255, blue: 182/255),
+                    Color(red: 108/255, green: 156/255, blue: 172/255),
+                    Color(red: 214/255, green: 234/255, blue: 228/255))
         case .running:
             return (Color(red: 64/255, green: 225/255, blue: 168/255),
                     Color(red: 54/255, green: 160/255, blue: 255/255),

@@ -18,6 +18,7 @@ final class RelayClient: ObservableObject {
     private var lastAddress: String?
     private var autoReconnect = false
     private var retryScheduled = false
+    private var pingTask: Task<Void, Never>?
 
     func connect(to address: String) {
         disconnect()
@@ -56,10 +57,36 @@ final class RelayClient: ObservableObject {
             }
         }
         listen(on: t)
+        startPing(for: t)
+    }
+
+    /// 每 15 秒发一次 ping：及时发现“假在线”（系统把连接静默掐断但未报错），触发重连
+    private func startPing(for socket: URLSessionWebSocketTask) {
+        pingTask?.cancel()
+        pingTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 15_000_000_000)
+                guard let self, self.task === socket, self.isConnected else { return }
+                await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+                    socket.sendPing { error in
+                        if error != nil {
+                            Task { @MainActor in
+                                self.isConnected = false
+                                self.statusText = "连接断开"
+                                self.scheduleReconnect(for: socket)
+                            }
+                        }
+                        cont.resume()
+                    }
+                }
+            }
+        }
     }
 
     func disconnect() {
         autoReconnect = false
+        pingTask?.cancel()
+        pingTask = nil
         AudioKeepAlive.shared.stop()
         task?.cancel(with: .goingAway, reason: nil)
         task = nil

@@ -3,6 +3,7 @@ import ActivityKit
 
 /// 任务状态，与 PC 端中继的 JSON `status` 字段保持一致。
 enum TaskStatus: String, Codable, Hashable {
+    case idle
     case running
     case waitingReply
     case waitingApproval
@@ -12,6 +13,7 @@ enum TaskStatus: String, Codable, Hashable {
     /// 中文标签
     var label: String {
         switch self {
+        case .idle: return "待命"
         case .running: return "进行中"
         case .waitingReply: return "等待回复"
         case .waitingApproval: return "等待审批"
@@ -23,6 +25,7 @@ enum TaskStatus: String, Codable, Hashable {
     /// SF Symbol 图标名
     var symbol: String {
         switch self {
+        case .idle: return "circle.fill"
         case .running: return "waveform.path.ecg"
         case .waitingReply: return "bubble.left.and.bubble.right.fill"
         case .waitingApproval: return "hand.raised.fill"

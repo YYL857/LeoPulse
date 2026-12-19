@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // MARK: - 主界面（暖白纸张编辑风 + 赤狮徽）
 
@@ -6,15 +7,17 @@ struct ContentView: View {
     @StateObject private var activity = LiveActivityController()
     @StateObject private var relay = RelayClient()
 
-    @State private var taskTitle = "整理本周工作周报"
-    @State private var detail = "正在读取桌面文件…"
-    @State private var status: TaskStatus = .running
+    @State private var taskTitle = "WorkBuddy"
+    @State private var detail = "正在连接电脑中继…"
+    @State private var status: TaskStatus = .idle
     @State private var startedAt = Date()
     @State private var waitingSince: Date?
     @State private var replyText = ""
     @AppStorage("relayAddress") private var relayAddress = ""
     @AppStorage("deviceName") private var deviceName = "我的电脑"
     @Environment(\.scenePhase) private var scenePhase
+    @FocusState private var replyFocused: Bool
+    @State private var isForeground = true
     @State private var showSettings = false
     @State private var toast: String?
 
@@ -60,36 +63,29 @@ struct ContentView: View {
             }
         }
         .onAppear {
+            NotificationManager.shared.requestAuthorization()
+            isForeground = scenePhase == .active
             wireRelay()
             if !relayAddress.isEmpty && !relay.isConnected {
                 relay.connect(to: relayAddress)
             }
         }
         .onChange(of: scenePhase) { _, phase in
+            isForeground = phase == .active
             // 回到前台时补建实时活动：iOS 不允许后台“新建”实时活动，只允许更新已有活动
             if phase == .active {
                 ensureLiveActivity()
             }
         }
+        .onChange(of: status) { _, newStatus in
+            if newStatus == .waitingReply, isForeground {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { replyFocused = true }
+            }
+        }
         .sheet(isPresented: $showSettings) {
-            SettingsSheet(
-                relay: relay,
-                address: $relayAddress,
-                taskTitle: $taskTitle,
-                onDemo: { target, text in
-                    detail = text
-                    if !activity.isActive {
-                        startedAt = Date()
-                        waitingSince = target.needsAttention ? Date() : nil
-                        status = target
-                        activity.start(title: taskTitle, state: contentState)
-                    } else {
-                        updateState(target)
-                    }
-                }
-            )
-            .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
+            SettingsSheet(relay: relay, address: $relayAddress)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
         }
     }
 
@@ -123,13 +119,8 @@ struct ContentView: View {
 
     private var pickerRow: some View {
         HStack(spacing: 10) {
-            Button {
-                showToast("任务状态由电脑端 WorkBuddy 自动上报")
-            } label: {
-                pillLabel(icon: "waveform.path.ecg", iconDark: true, name: "WorkBuddy", chevron: "chevron.up.chevron.down")
-            }
-            .buttonStyle(PressableStyle())
-            .accessibilityLabel("WorkBuddy 状态自动上报")
+            // 左侧只作标识：WorkBuddy 任务状态由电脑端自动上报，不需要点击
+            pillLabel(icon: "waveform.path.ecg", iconDark: true, name: "WorkBuddy", chevron: "chevron.up.chevron.down")
 
             Button {
                 showSettings = true
@@ -139,23 +130,6 @@ struct ContentView: View {
             .buttonStyle(PressableStyle())
             .accessibilityLabel("PC 中继设置")
         }
-    }
-
-    private var demoStates: [(TaskStatus, String)] {
-        [(.running, "运行中"), (.waitingReply, "等回复"), (.waitingApproval, "等审批"), (.failed, "中断"), (.done, "完成")]
-    }
-
-    private func applyDemo(_ target: TaskStatus) {
-        detail = target.detailText
-        if !activity.isActive {
-            startedAt = Date()
-            waitingSince = target.needsAttention ? Date() : nil
-            status = target
-            activity.start(title: taskTitle, state: contentState)
-        } else {
-            updateState(target)
-        }
-        showToast("已切换到「" + target.label + "」")
     }
 
     private func showToast(_ text: String) {
@@ -210,10 +184,12 @@ struct ContentView: View {
                     .tracking(1.4)
                     .foregroundStyle(Theme.ink3)
                 Spacer()
-                Text(startedAt, style: .timer)
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.ink2)
+                if status == .running || status == .waitingReply || status == .waitingApproval {
+                    Text(startedAt, style: .timer)
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.ink2)
+                }
             }
 
             HStack(spacing: 7) {
@@ -289,13 +265,14 @@ struct ContentView: View {
         switch status {
         case .waitingReply:
             HStack(spacing: 9) {
-                TextField("输入回复…", text: $replyText)
+                TextField("输入你的回答…", text: $replyText)
                     .font(.system(size: 13.5))
                     .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 16)
                     .frame(height: 44)
                     .background(Theme.chipBg, in: Capsule())
                     .overlay(Capsule().stroke(Theme.ink.opacity(0.08), lineWidth: 1))
+                    .focused($replyFocused)
                     .submitLabel(.send)
                     .onSubmit(sendReply)
                 Button(action: sendReply) {
@@ -304,7 +281,9 @@ struct ContentView: View {
                         .foregroundStyle(.white)
                         .frame(width: 44, height: 44)
                         .background(Theme.ink, in: Circle())
+                        .opacity(replyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.35 : 1)
                 }
+                .disabled(replyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .accessibilityLabel("发送回复")
             }
         case .waitingApproval:
@@ -336,52 +315,51 @@ struct ContentView: View {
         case .done:
             HStack(spacing: 9) {
                 Circle().fill(status.tint).frame(width: 8, height: 8)
-                Text("任务已完成")
+                Text("任务已完成，稍后自动回到待命")
                     .font(.system(size: 13.5, weight: .semibold))
-                    .foregroundStyle(Theme.ink)
+                    .foregroundStyle(Theme.ink2)
                 Spacer()
-                Button("移除活动") {
-                    Task { await activity.end() }
-                }
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.ink3)
             }
-        case .running:
+        case .running, .idle:
             EmptyView()
         }
     }
 
     // MARK: 底部黑色大胶囊
 
-    private var holdZone: some View {
-        VStack(spacing: 9) {
-            Button(action: primaryAction) {
-                HStack(spacing: 16) {
-                    WaveformView()
-                    Text(holdTitle)
-                        .font(.system(size: 17, weight: .semibold))
-                        .tracking(0.5)
-                        .foregroundStyle(.white)
-                    WaveformView()
-                }
-                .frame(maxWidth: .infinity)
-                .frame(height: 64)
-                .background(Theme.ink, in: Capsule())
-                .shadow(color: Color.black.opacity(0.28), radius: 14, x: 0, y: 10)
-            }
-            .buttonStyle(.plain)
-
-            Text("免费签名版仅支持前台 / 本地更新实时活动 · 远程推送需付费开发者账号")
-                .font(.system(size: 10.5))
-                .foregroundStyle(Theme.ink3)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-        }
+    private var showsHold: Bool {
+        status == .running || status == .waitingReply || status == .waitingApproval || status == .failed
     }
 
-    private var holdTitle: String {
-        if !activity.isActive && status == .done { return "移除活动" }
-        return status.holdTitle
+    @ViewBuilder
+    private var holdZone: some View {
+        if showsHold {
+            VStack(spacing: 9) {
+                Button(action: primaryAction) {
+                    HStack(spacing: 16) {
+                        WaveformView()
+                        Text(status.holdTitle)
+                            .font(.system(size: 17, weight: .semibold))
+                            .tracking(0.5)
+                            .foregroundStyle(.white)
+                        WaveformView()
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 64)
+                    .background(Theme.ink, in: Capsule())
+                    .shadow(color: Color.black.opacity(0.28), radius: 14, x: 0, y: 10)
+                }
+                .buttonStyle(PressableStyle())
+                .allowsHitTesting(status != .running)
+                .opacity(status == .running ? 0.92 : 1)
+
+                Text("保活已开启 · 锁屏与后台也会同步状态并弹出提醒")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(Theme.ink3)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+            }
+        }
     }
 
     // MARK: 逻辑
@@ -390,6 +368,7 @@ struct ContentView: View {
         let text = replyText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         replyText = ""
+        replyFocused = false
         relay.send(action: "reply", text: text)
         detail = "已回复：" + text
         updateState(.running, keepDetail: true)
@@ -397,23 +376,18 @@ struct ContentView: View {
 
     private func primaryAction() {
         switch status {
-        case .running:
-            showToast("任务运行中，无需操作")
+        case .running, .idle, .done:
+            break
         case .waitingReply:
-            showToast("请在卡片输入框里输入回复")
+            replyFocused = true
         case .waitingApproval:
             relay.send(action: "approve")
             detail = "已批准，继续执行…"
             updateState(.running, keepDetail: true)
-            showToast("已批准执行")
         case .failed:
             relay.send(action: "reply", text: "重试")
             detail = "收到重试指令，正在恢复…"
             updateState(.running, keepDetail: true)
-            showToast("已发送重试")
-        case .done:
-            Task { await activity.end() }
-            showToast("已移除实时活动")
         }
     }
 
@@ -422,7 +396,7 @@ struct ContentView: View {
         status = new
         if new.needsAttention {
             waitingSince = Date()
-        } else if new == .running {
+        } else if new == .running || new == .idle || new == .done {
             waitingSince = nil
         }
         let snapshot = TaskActivityAttributes.ContentState(
@@ -447,12 +421,13 @@ struct ContentView: View {
 
     private func wireRelay() {
         relay.onState = { event in
+            let prev = status
             taskTitle = event.title
             if let d = event.detail { detail = d }
             if let dev = event.device, !dev.isEmpty { deviceName = dev }
             if event.status.needsAttention {
                 waitingSince = Date()
-            } else if event.status == .running {
+            } else if event.status == .running || event.status == .idle || event.status == .done {
                 waitingSince = nil
             }
             let next = TaskActivityAttributes.ContentState(
@@ -472,6 +447,19 @@ struct ContentView: View {
                 activity.start(title: event.title, state: next)
             }
             relay.sendDiag("rx \(event.status.rawValue) active=\(wasActive)->\(activity.isActive) err=\(activity.lastError ?? "-")")
+
+            guard event.status != prev else { return }
+            if isForeground {
+                // 前台：轻微触感反馈，不打扰
+                if event.status == .waitingReply || event.status == .waitingApproval {
+                    UINotificationFeedbackGenerator().notificationOccurred(.warning)
+                } else if event.status == .done {
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                }
+            } else {
+                // 后台（静音保活运行中）：由本机直接弹通知，不用打开 App
+                NotificationManager.shared.notify(for: event.status, title: event.title, detail: detail)
+            }
         }
     }
 }
@@ -480,6 +468,7 @@ extension TaskStatus {
     /// 各状态的默认明细文案
     var detailText: String {
         switch self {
+        case .idle: return "等待新指令…"
         case .running: return "正在读取桌面文件…"
         case .waitingReply: return "关于导出格式，需要你确认"
         case .waitingApproval: return "即将执行删除操作，是否允许？"
@@ -664,21 +653,11 @@ struct GhostButton: View {
 struct SettingsSheet: View {
     @ObservedObject var relay: RelayClient
     @Binding var address: String
-    @Binding var taskTitle: String
-    let onDemo: (TaskStatus, String) -> Void
-
-    private let demos: [(TaskStatus, String)] = [
-        (.running, "运行中"),
-        (.waitingReply, "等回复"),
-        (.waitingApproval, "等审批"),
-        (.failed, "中断"),
-        (.done, "完成")
-    ]
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("PC 中继") {
+                Section("电脑中继") {
                     TextField("ws://192.168.x.x:8765", text: $address)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -702,18 +681,8 @@ struct SettingsSheet: View {
                         Text(err).font(.caption).foregroundStyle(.red)
                     }
                 }
-                Section("任务标题") {
-                    TextField("任务标题", text: $taskTitle)
-                }
-                Section("调试：模拟状态（仅测试界面，不是真实任务）") {
-                    ForEach(Array(demos.enumerated()), id: \.offset) { _, item in
-                        Button(item.1) {
-                            onDemo(item.0, item.0.detailText)
-                        }
-                    }
-                }
                 Section {
-                    Text("日常使用：电脑端开着 LeoPulse 中继（relay.py）与 WorkBuddy，状态会自动推送到本 App。下方模拟按钮只用于调试界面，不影响真实任务。")
+                    Text("地址填好一次即可：之后打开 App 自动连接、断线自动重连，切到后台/锁屏也保持连接。任务状态会自动出现在灵动岛与锁屏；需要你回复或审批时会在手机弹出通知，可直接在通知/卡片里操作。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

@@ -44,7 +44,9 @@ struct TaskActivityWidget: Widget {
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     Group {
-                        if status.isTerminal {
+                        if status == .idle {
+                            EmptyView()
+                        } else if status.isTerminal {
                             Text(status == .done ? "完成" : "中断")
                                 .font(.system(size: 13, weight: .semibold))
                         } else {
@@ -89,7 +91,9 @@ struct TaskActivityWidget: Widget {
                     .foregroundStyle(palette.0)
             } compactTrailing: {
                 Group {
-                    if status.isTerminal {
+                    if status == .idle {
+                        EmptyView()
+                    } else if status.isTerminal {
                         // 左侧紧凑态已经有状态图标（完成=勾 / 中断=叹号），右侧改用文字，避免出现两个勾
                         Text(status == .done ? "完成" : "中断")
                             .font(.system(size: 12, weight: .semibold))
@@ -140,7 +144,9 @@ struct LockScreenLiveView: View {
                 .foregroundStyle(.white.opacity(0.65))
                 Spacer()
                 Group {
-                    if state.status.isTerminal {
+                    if state.status == .idle {
+                        EmptyView()
+                    } else if state.status.isTerminal {
                         Text(state.status == .done ? "完成" : "中断")
                     } else {
                         Text(state.startedAt, style: .timer)
