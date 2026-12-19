@@ -36,19 +36,25 @@ struct ContentView: View {
     var body: some View {
         ZStack {
             PaperBackground()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    topBar
-                    pickerRow.padding(.top, 18)
-                    taskCard.padding(.top, 14)
-                    Spacer(minLength: 28)
-                    holdZone
+            GeometryReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        topBar
+                        bindingRow.padding(.top, 14)
+                        if status == .idle {
+                            idleHero(available: proxy.size.height)
+                        } else {
+                            taskCard.padding(.top, 18)
+                            Spacer(minLength: 28)
+                            holdZone
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 8)
+                    .padding(.bottom, 22)
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 8)
-                .padding(.bottom, 22)
+                .scrollIndicators(.hidden)
             }
-            .scrollIndicators(.hidden)
         }
         .preferredColorScheme(.light)
         .overlay(alignment: .bottom) {
@@ -128,20 +134,33 @@ struct ContentView: View {
         .padding(.top, 6)
     }
 
-    // MARK: 两个白色胶囊选择器
+    // MARK: 绑定电脑胶囊（右对齐）
 
-    private var pickerRow: some View {
-        HStack(spacing: 10) {
-            // 左侧只作标识：WorkBuddy 任务状态由电脑端自动上报，不需要点击
-            pillLabel(icon: "waveform.path.ecg", iconDark: true, name: "WorkBuddy", chevron: "chevron.up.chevron.down")
-
+    private var bindingRow: some View {
+        HStack {
+            Spacer(minLength: 0)
             Button {
                 showSettings = true
             } label: {
-                pillLabel(icon: "laptopcomputer", iconDark: false, name: deviceName, chevron: "chevron.up.chevron.down")
+                HStack(spacing: 8) {
+                    Image(systemName: "laptopcomputer")
+                        .font(.system(size: 13.5, weight: .semibold))
+                    Text(relay.isConnected ? deviceName : "绑定电脑")
+                        .font(.system(size: 14.5, weight: .bold))
+                        .lineLimit(1)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 10, weight: .heavy))
+                        .foregroundStyle(Theme.ink3)
+                }
+                .foregroundStyle(Theme.ink)
+                .padding(.horizontal, 16)
+                .frame(height: 44)
+                .background(Color.white, in: Capsule())
+                .overlay(Capsule().stroke(Theme.hairline, lineWidth: 1))
+                .shadow(color: Color.black.opacity(0.08), radius: 8, x: 0, y: 4)
             }
             .buttonStyle(PressableStyle())
-            .accessibilityLabel("PC 中继设置")
+            .accessibilityLabel("绑定电脑与中继设置")
         }
     }
 
@@ -156,35 +175,43 @@ struct ContentView: View {
         }
     }
 
-    private func pillLabel(icon: String, iconDark: Bool, name: String, chevron: String) -> some View {
-        HStack(spacing: 8) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(iconDark ? Theme.ink : Theme.chipBg)
-                    .frame(width: 30, height: 30)
-                Image(systemName: icon)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(iconDark ? .white : Theme.ink)
-            }
-            Text(name)
-                .font(.system(size: 14.5, weight: .semibold))
+    // MARK: 待命首页（点阵狮群 + 大标题 + 黑色胶囊按钮）
+
+    private func idleHero(available: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HeroFlock()
+                .frame(maxWidth: .infinity)
+                .padding(.top, 6)
+            Spacer(minLength: 26)
+            Text(relay.isConnected ? "等待你的指令" : "连接你的电脑")
+                .font(.system(size: 33, weight: .heavy))
+                .tracking(-0.4)
                 .foregroundStyle(Theme.ink)
-                .lineLimit(1)
-            Spacer(minLength: 2)
-            Image(systemName: chevron)
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(Theme.ink3)
+            Text(relay.isConnected
+                 ? "电脑端有任务时，状态会实时出现在这里和灵动岛。"
+                 : "在电脑上运行 LeoPulse 中继后，回到这里会自动连上。")
+                .font(.system(size: 15))
+                .lineSpacing(3)
+                .foregroundStyle(Theme.ink2)
+                .padding(.top, 10)
+                .fixedSize(horizontal: false, vertical: true)
+            if !relay.isConnected {
+                Button {
+                    showSettings = true
+                } label: {
+                    Text("连接设置")
+                        .font(.system(size: 16, weight: .heavy))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 32)
+                        .frame(height: 54)
+                        .background(Theme.ink, in: Capsule())
+                }
+                .buttonStyle(PressableStyle())
+                .padding(.top, 24)
+                .accessibilityLabel("打开连接设置")
+            }
         }
-        .padding(.horizontal, 12)
-        .frame(maxWidth: .infinity)
-        .frame(height: 52)
-        .background(
-            Capsule(style: .continuous)
-                .fill(Color.white)
-                .overlay(Capsule(style: .continuous).stroke(Theme.hairline, lineWidth: 1))
-                .shadow(color: Color.black.opacity(0.10), radius: 10, x: 0, y: 6)
-        )
-        .contentShape(Capsule(style: .continuous))
+        .frame(maxWidth: .infinity, minHeight: max(available - 120, 420), alignment: .topLeading)
     }
 
     // MARK: 任务卡（压印纸张卡片）
@@ -221,7 +248,8 @@ struct ContentView: View {
             }
 
             Text(taskTitle)
-                .font(.system(size: 21, weight: .bold))
+                .font(.system(size: 23, weight: .heavy))
+                .tracking(-0.3)
                 .foregroundStyle(Theme.ink)
                 .padding(.top, 2)
 
@@ -525,6 +553,66 @@ extension TaskStatus {
 }
 
 // MARK: - 组件
+
+/// 点阵像素狮：把 39×28 点阵的每个像素画成小圆点，得到印刷网点质感
+struct DotLionView: View {
+    var color: Color = Theme.ink.opacity(0.82)
+
+    var body: some View {
+        Canvas { context, size in
+            let cw = size.width / CGFloat(LionMark.cols)
+            let ch = size.height / CGFloat(LionMark.rows.count)
+            let d = min(cw, ch) * 0.74
+            var path = Path()
+            for (y, row) in LionMark.rows.enumerated() {
+                for (x, cell) in row.enumerated() where cell == "#" {
+                    let rect = CGRect(
+                        x: CGFloat(x) * cw + (cw - d) / 2,
+                        y: CGFloat(y) * ch + (ch - d) / 2,
+                        width: d,
+                        height: d
+                    )
+                    path.addEllipse(in: rect)
+                }
+            }
+            context.fill(path, with: .color(color))
+        }
+        .aspectRatio(CGFloat(LionMark.cols) / CGFloat(LionMark.rows.count), contentMode: .fit)
+    }
+}
+
+/// 待命首页的点阵狮群：四只大小不一的点阵狮围成一圈，缓慢上下浮动
+struct HeroFlock: View {
+    @State private var bob = false
+
+    var body: some View {
+        ZStack {
+            DotLionView(color: Theme.ink.opacity(0.78))
+                .frame(width: 82)
+                .rotationEffect(.degrees(-14))
+                .offset(x: -22, y: bob ? -112 : -104)
+            DotLionView(color: Theme.ink.opacity(0.84))
+                .frame(width: 112)
+                .rotationEffect(.degrees(-38))
+                .offset(x: -100, y: bob ? -2 : -10)
+            DotLionView(color: Theme.ink.opacity(0.88))
+                .frame(width: 158)
+                .rotationEffect(.degrees(22))
+                .offset(x: 74, y: bob ? 22 : 12)
+            DotLionView(color: Theme.ink.opacity(0.82))
+                .frame(width: 104)
+                .rotationEffect(.degrees(-8))
+                .offset(x: -8, y: bob ? 110 : 100)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 300)
+        .onAppear {
+            withAnimation(.easeInOut(duration: 4.6).repeatForever(autoreverses: true)) {
+                bob = true
+            }
+        }
+    }
+}
 
 /// 纸张背景：暖白底 + 细点阵 + 顶部微光
 struct PaperBackground: View {
