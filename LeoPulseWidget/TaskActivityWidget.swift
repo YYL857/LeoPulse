@@ -30,9 +30,8 @@ struct TaskActivityWidget: Widget {
                             Circle()
                                 .fill(Color.white.opacity(0.12))
                                 .frame(width: 34, height: 34)
-                            Image(systemName: status.symbol)
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(.white)
+                            LionMarkView(color: Color.white)
+                                .frame(width: 23, height: 17)
                         }
                         VStack(alignment: .leading, spacing: 1) {
                             Text("LeoPulse")
@@ -138,7 +137,7 @@ struct LockScreenLiveView: View {
     var body: some View {
         let palette = state.status.fluid
         HStack(alignment: .center, spacing: 12) {
-            // 状态徽标
+            // 状态徽标：改成 App 的像素赤狮 logo（此前是状态 SF Symbol）
             ZStack {
                 RoundedRectangle(cornerRadius: 13, style: .continuous)
                     .fill(Color.white.opacity(0.16))
@@ -146,9 +145,8 @@ struct LockScreenLiveView: View {
                 RoundedRectangle(cornerRadius: 13, style: .continuous)
                     .stroke(Color.white.opacity(0.30), lineWidth: 0.9)
                     .frame(width: 40, height: 40)
-                Image(systemName: state.status.symbol)
-                    .font(.system(size: 17, weight: .heavy))
-                    .foregroundStyle(Color.white)
+                LionMarkView(color: Color.white)
+                    .frame(width: 28, height: 20)
             }
 
             VStack(alignment: .leading, spacing: 3) {
@@ -205,7 +203,20 @@ struct LockScreenLiveView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
-        .background(LiquidGlassBackground(palette: palette, phase: state.phase ?? 0))
+        .background(
+            LiquidGlassBackground(palette: palette, phase: state.phase ?? 0)
+                // 文字下方压一层暗色渐变，避免极光亮处过曝导致白字看不清
+                .overlay(
+                    LinearGradient(
+                        colors: [
+                            Color.black.opacity(0.42),
+                            Color.black.opacity(0.16)
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                )
+        )
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
@@ -261,28 +272,28 @@ struct LiquidGlassBackground: View {
                     endPoint: .bottomTrailing
                 )
                 AuroraBlob(
-                    color: palette.0.opacity(0.95),
-                    size: w * 0.80,
+                    color: palette.0.opacity(0.78),
+                    size: w * 0.78,
                     x: CGFloat(cos(t)) * w * 0.34,
-                    y: CGFloat(sin(t)) * w * 0.27 + h * 0.04,
-                    scale: 1.0 + 0.24 * CGFloat(sin(2 * t + 0.6)),
+                    y: CGFloat(sin(t)) * w * 0.26 + h * 0.04,
+                    scale: 1.0 + 0.18 * CGFloat(sin(2 * t + 0.6)),
+                    blur: 27
+                )
+                AuroraBlob(
+                    color: palette.1.opacity(0.55),
+                    size: w * 0.62,
+                    x: CGFloat(cos(-2 * t + 1.1)) * w * 0.38,
+                    y: CGFloat(sin(-2 * t + 1.1)) * w * 0.21 - h * 0.08,
+                    scale: 1.0 + 0.15 * CGFloat(cos(2 * t)),
                     blur: 25
                 )
                 AuroraBlob(
-                    color: palette.1.opacity(0.82),
-                    size: w * 0.64,
-                    x: CGFloat(cos(-2 * t + 1.1)) * w * 0.40,
-                    y: CGFloat(sin(-2 * t + 1.1)) * w * 0.22 - h * 0.08,
-                    scale: 1.0 + 0.20 * CGFloat(cos(2 * t)),
-                    blur: 23
-                )
-                AuroraBlob(
-                    color: palette.2.opacity(0.55),
-                    size: w * 0.44,
-                    x: CGFloat(cos(t + 2.2)) * w * 0.32,
-                    y: CGFloat(sin(t + 2.2)) * w * 0.26 + h * 0.10,
-                    scale: 1.0 + 0.26 * CGFloat(sin(t + 1.0)),
-                    blur: 19
+                    color: palette.2.opacity(0.28),
+                    size: w * 0.42,
+                    x: CGFloat(cos(t + 2.2)) * w * 0.30,
+                    y: CGFloat(sin(t + 2.2)) * w * 0.24 + h * 0.10,
+                    scale: 1.0 + 0.18 * CGFloat(sin(t + 1.0)),
+                    blur: 21
                 )
             }
         }

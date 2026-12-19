@@ -18,8 +18,8 @@ final class LiveActivityController: ObservableObject {
     private var flowTimer: Timer?
     private var flowStart = Date()
 
-    /// 极光绕卡片一圈的时长（秒）
-    private let flowPeriod: TimeInterval = 3.0
+    /// 极光绕卡片一圈的时长（秒）：放慢到 5.2 秒/圈，稳重一些
+    private let flowPeriod: TimeInterval = 5.2
     /// 推帧间隔（秒）：约 12 帧/圈
     private let flowTick: TimeInterval = 0.25
 
