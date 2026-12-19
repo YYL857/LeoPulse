@@ -23,9 +23,9 @@ final class LiveActivityController: ObservableObject {
     /// 推帧间隔（秒）：约 12 帧/圈
     private let flowTick: TimeInterval = 0.25
 
-    /// 设置里的开关（设置 → 极光背景流动），默认开启
+    /// 设置里的开关（设置 → 极光背景流动）；为排查通知问题，默认关闭（改为 true 才推帧）
     private var flowEnabled: Bool {
-        UserDefaults.standard.object(forKey: "auroraFlow") as? Bool ?? true
+        UserDefaults.standard.object(forKey: "auroraFlow") as? Bool ?? false
     }
 
     init() {

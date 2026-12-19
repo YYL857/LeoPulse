@@ -862,7 +862,7 @@ struct GhostButton: View {
 struct SettingsSheet: View {
     @ObservedObject var relay: RelayClient
     @Binding var address: String
-    @AppStorage("auroraFlow") private var auroraFlow = true
+    @AppStorage("auroraFlow") private var auroraFlow = false
 
     var body: some View {
         NavigationStack {
