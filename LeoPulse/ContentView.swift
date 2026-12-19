@@ -699,6 +699,7 @@ struct GhostButton: View {
 struct SettingsSheet: View {
     @ObservedObject var relay: RelayClient
     @Binding var address: String
+    @AppStorage("auroraFlow") private var auroraFlow = true
 
     var body: some View {
         NavigationStack {
@@ -726,6 +727,13 @@ struct SettingsSheet: View {
                     if let err = relay.lastError {
                         Text(err).font(.caption).foregroundStyle(.red)
                     }
+                }
+                Section {
+                    Toggle("极光背景流动", isOn: $auroraFlow)
+                } header: {
+                    Text("外观")
+                } footer: {
+                    Text("开启后 App 每隔 0.25 秒刷新一次锁屏卡片来驱动极光流动，会略增耗电；关闭后卡片为静态背景。")
                 }
                 Section {
                     Text("地址填好一次即可：之后打开 App 自动连接、断线自动重连，切到后台/锁屏也保持连接。任务状态会自动出现在灵动岛与锁屏；需要你回复或审批时会在手机弹出通知，可直接在通知/卡片里操作。")

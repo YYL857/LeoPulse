@@ -41,9 +41,9 @@ extension TaskStatus {
     var fluid: (Color, Color, Color) {
         switch self {
         case .idle:
-            return (Color(red: 132/255, green: 196/255, blue: 182/255),
-                    Color(red: 108/255, green: 156/255, blue: 172/255),
-                    Color(red: 214/255, green: 234/255, blue: 228/255))
+            return (Color(red: 98/255, green: 214/255, blue: 198/255),
+                    Color(red: 92/255, green: 140/255, blue: 240/255),
+                    Color(red: 220/255, green: 250/255, blue: 246/255))
         case .running:
             return (Color(red: 64/255, green: 225/255, blue: 168/255),
                     Color(red: 54/255, green: 160/255, blue: 255/255),

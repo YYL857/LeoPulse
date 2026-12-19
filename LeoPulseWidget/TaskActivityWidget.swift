@@ -123,7 +123,7 @@ struct TaskActivityWidget: Widget {
     }
 }
 
-/// 锁屏 / 通知中心实时活动卡：烟熏黑玻璃 + 状态色极光 + 折射描边
+/// 锁屏 / 通知中心实时活动卡：烟熏黑玻璃 + 流动极光 + 折射描边
 struct LockScreenLiveView: View {
     let title: String
     let state: TaskActivityAttributes.ContentState
@@ -133,74 +133,88 @@ struct LockScreenLiveView: View {
         return "我的电脑"
     }
 
+    private var isIdle: Bool { state.status == .idle }
+
     var body: some View {
         let palette = state.status.fluid
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                HStack(spacing: 5) {
-                    Image(systemName: "sparkle")
-                        .font(.system(size: 9, weight: .bold))
-                    Text("LeoPulse")
-                        .font(.system(size: 11, weight: .semibold))
-                }
-                .foregroundStyle(.white.opacity(0.65))
-                Spacer()
-                Group {
-                    if state.status == .idle {
-                        EmptyView()
-                    } else if state.status.isTerminal {
-                        Text(state.status == .done ? "完成" : "中断")
-                    } else {
-                        Text(state.startedAt, style: .timer)
-                            .monospacedDigit()
+        HStack(alignment: .center, spacing: 12) {
+            // 状态徽标
+            ZStack {
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .fill(Color.white.opacity(0.16))
+                    .frame(width: 40, height: 40)
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .stroke(Color.white.opacity(0.30), lineWidth: 0.9)
+                    .frame(width: 40, height: 40)
+                Image(systemName: state.status.symbol)
+                    .font(.system(size: 17, weight: .heavy))
+                    .foregroundStyle(Color.white)
+            }
+
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .center, spacing: 6) {
+                    Text("LEOPULSE")
+                        .font(.system(size: 9.5, weight: .heavy))
+                        .tracking(1.3)
+                        .foregroundStyle(.white.opacity(0.62))
+                    Spacer(minLength: 4)
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(Color.white.opacity(0.95))
+                            .frame(width: 5, height: 5)
+                        Text(state.status.label)
+                            .font(.system(size: 10.5, weight: .bold))
+                            .foregroundStyle(.white.opacity(0.95))
+                    }
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2.5)
+                    .background(Color.white.opacity(0.18), in: Capsule())
+                    .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 0.7))
+                    if !isIdle {
+                        Group {
+                            if state.status.isTerminal {
+                                Text(state.status == .done ? "完成" : "中断")
+                            } else {
+                                Text(state.startedAt, style: .timer)
+                                    .monospacedDigit()
+                            }
+                        }
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.88))
                     }
                 }
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.85))
-            }
-
-            HStack(spacing: 8) {
                 Text(title)
-                    .font(.system(size: 16.5, weight: .semibold))
+                    .font(.system(size: 17.5, weight: .bold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
-                Text(state.status.label)
-                    .font(.system(size: 11.5, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.92))
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 3)
-                    .background(Color.white.opacity(0.14), in: Capsule())
-            }
-            .padding(.top, 7)
-
-            HStack {
-                Text(state.detail.isEmpty ? " " : state.detail)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.white.opacity(0.62))
-                    .lineLimit(1)
-                Spacer(minLength: 6)
-                HStack(spacing: 4) {
-                    Image(systemName: "laptopcomputer")
-                        .font(.system(size: 10))
-                    Text(deviceLabel)
-                        .font(.system(size: 11))
+                HStack(spacing: 6) {
+                    Text(state.detail.isEmpty ? " " : state.detail)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.white.opacity(0.70))
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    HStack(spacing: 3) {
+                        Image(systemName: "laptopcomputer")
+                            .font(.system(size: 9.5, weight: .semibold))
+                        Text(deviceLabel)
+                            .font(.system(size: 10.5, weight: .semibold))
+                    }
+                    .foregroundStyle(.white.opacity(0.56))
                 }
-                .foregroundStyle(.white.opacity(0.55))
             }
-            .padding(.top, 6)
         }
-        .padding(.horizontal, 15)
-        .padding(.vertical, 13)
-        .background(LiquidGlassBackground(palette: palette))
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background(LiquidGlassBackground(palette: palette, phase: state.phase ?? 0))
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .stroke(
                     LinearGradient(
                         colors: [
-                            Color.white.opacity(0.42),
+                            Color.white.opacity(0.40),
                             Color.white.opacity(0.06),
-                            palette.0.opacity(0.35),
+                            palette.0.opacity(0.55),
                             Color.white.opacity(0.26)
                         ],
                         startPoint: .topLeading,
@@ -210,10 +224,10 @@ struct LockScreenLiveView: View {
                 )
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .stroke(
                     LinearGradient(
-                        colors: [Color.white.opacity(0.2), .clear],
+                        colors: [Color.white.opacity(0.22), .clear],
                         startPoint: .top,
                         endPoint: .center
                     ),
@@ -224,66 +238,72 @@ struct LockScreenLiveView: View {
     }
 }
 
-/// 烟熏玻璃底 + 三团状态色极光。
-/// 流动动效：三团极光以约 3.8~5.6 秒的周期来回流动（位移 + 旋转 + 呼吸缩放），
-/// 位移幅度从原来静止构图外扩到卡片宽度 ±16%~34%，周期比设计稿的 8~13 秒快一倍以上。
-/// 实时活动内能否连续播放由系统决定：系统不跑动画时就是最后一帧的静态快照，构图同样成立。
+/// 烟熏玻璃底 + 三团流动极光。
+/// Live Activity 视图不会自己播放 SwiftUI 动画，所以流动由 App 定时更新 `phase` 推帧驱动（见 LiveActivityController）。
+/// 三团极光沿各自轨道绕卡片快速公转：主极光 3 秒一圈、副极光反向并加倍角速度、高光错半拍；
+/// 位移半径 0.30~0.40 个卡片宽度（约 ±110~140pt），并叠加呼吸缩放，幅度明显大于旧版静止构图。
 struct LiquidGlassBackground: View {
     let palette: (Color, Color, Color)
+    let phase: Double
 
     var body: some View {
         GeometryReader { geo in
             let w = geo.size.width
             let h = geo.size.height
+            let t = phase * 2 * Double.pi
             ZStack {
-                Color(red: 9/255, green: 13/255, blue: 14/255)
-                AuroraBlob(
-                    color: palette.0.opacity(0.88),
-                    size: CGSize(width: w * 0.68, height: w * 0.54),
-                    from: CGSize(width: w * 0.24, height: h * 0.12),
-                    to: CGSize(width: -w * 0.20, height: -h * 0.28),
-                    rotation: 46, scaleTo: 1.28, duration: 4.2
+                LinearGradient(
+                    colors: [
+                        Color(red: 13/255, green: 19/255, blue: 21/255),
+                        Color(red: 5/255, green: 8/255, blue: 10/255)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
                 )
                 AuroraBlob(
-                    color: palette.1.opacity(0.58),
-                    size: CGSize(width: w * 0.56, height: w * 0.44),
-                    from: CGSize(width: w * 0.40, height: -h * 0.32),
-                    to: CGSize(width: -w * 0.06, height: h * 0.22),
-                    rotation: -54, scaleTo: 0.84, duration: 5.6
+                    color: palette.0.opacity(0.95),
+                    size: w * 0.80,
+                    x: CGFloat(cos(t)) * w * 0.34,
+                    y: CGFloat(sin(t)) * w * 0.27 + h * 0.04,
+                    scale: 1.0 + 0.24 * CGFloat(sin(2 * t + 0.6)),
+                    blur: 25
                 )
                 AuroraBlob(
-                    color: palette.2.opacity(0.34),
-                    size: CGSize(width: w * 0.46, height: w * 0.36),
-                    from: CGSize(width: -w * 0.28, height: h * 0.28),
-                    to: CGSize(width: w * 0.26, height: -h * 0.10),
-                    rotation: 38, scaleTo: 1.32, duration: 3.6
+                    color: palette.1.opacity(0.82),
+                    size: w * 0.64,
+                    x: CGFloat(cos(-2 * t + 1.1)) * w * 0.40,
+                    y: CGFloat(sin(-2 * t + 1.1)) * w * 0.22 - h * 0.08,
+                    scale: 1.0 + 0.20 * CGFloat(cos(2 * t)),
+                    blur: 23
+                )
+                AuroraBlob(
+                    color: palette.2.opacity(0.55),
+                    size: w * 0.44,
+                    x: CGFloat(cos(t + 2.2)) * w * 0.32,
+                    y: CGFloat(sin(t + 2.2)) * w * 0.26 + h * 0.10,
+                    scale: 1.0 + 0.26 * CGFloat(sin(t + 1.0)),
+                    blur: 19
                 )
             }
         }
-        .background(Color(red: 9/255, green: 13/255, blue: 14/255))
     }
 }
 
-/// 单团极光：在 from / to 两个形态之间来回流动（位移 + 旋转 + 呼吸缩放）。
+/// 单团极光：位置、缩放都是 phase 的连续函数，App 每推一帧就移动到下一位置。
 private struct AuroraBlob: View {
     let color: Color
-    let size: CGSize
-    let from: CGSize
-    let to: CGSize
-    let rotation: Double
-    let scaleTo: CGFloat
-    let duration: Double
-    @State private var drift = false
+    let size: CGFloat
+    let x: CGFloat
+    let y: CGFloat
+    let scale: CGFloat
+    let blur: CGFloat
 
     var body: some View {
-        Ellipse()
+        Circle()
             .fill(color)
-            .frame(width: size.width, height: size.height)
-            .blur(radius: 26)
-            .scaleEffect(drift ? scaleTo : 1.0)
-            .rotationEffect(.degrees(drift ? rotation : 0))
-            .offset(x: drift ? to.width : from.width, y: drift ? to.height : from.height)
-            .animation(.easeInOut(duration: duration).repeatForever(autoreverses: true), value: drift)
-            .onAppear { drift = true }
+            .frame(width: size, height: size)
+            .scaleEffect(scale)
+            .blur(radius: blur)
+            .offset(x: x, y: y)
     }
 }

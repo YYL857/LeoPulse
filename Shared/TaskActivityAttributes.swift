@@ -55,13 +55,16 @@ struct TaskActivityAttributes: ActivityAttributes {
         var waitingSince: Date?
         /// 电脑端主机名（由中继下发，例如 P15）
         var device: String?
+        /// 极光流动相位 0..1：Live Activity 不能自己跑动画，由 App 定时推帧驱动背景流动
+        var phase: Double?
 
-        init(status: TaskStatus, detail: String, startedAt: Date = Date(), waitingSince: Date? = nil, device: String? = nil) {
+        init(status: TaskStatus, detail: String, startedAt: Date = Date(), waitingSince: Date? = nil, device: String? = nil, phase: Double? = nil) {
             self.status = status
             self.detail = detail
             self.startedAt = startedAt
             self.waitingSince = waitingSince
             self.device = device
+            self.phase = phase
         }
     }
 
