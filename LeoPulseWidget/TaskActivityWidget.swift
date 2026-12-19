@@ -222,31 +222,66 @@ struct LockScreenLiveView: View {
     }
 }
 
-/// 烟熏玻璃底 + 三团状态色极光（实时活动内为静态快照，系统不支持连续流体动画）
+/// 烟熏玻璃底 + 三团状态色极光。
+/// 流动动效：三团极光以约 3.8~5.6 秒的周期来回流动（位移 + 旋转 + 呼吸缩放），
+/// 位移幅度从原来静止构图外扩到卡片宽度 ±16%~34%，周期比设计稿的 8~13 秒快一倍以上。
+/// 实时活动内能否连续播放由系统决定：系统不跑动画时就是最后一帧的静态快照，构图同样成立。
 struct LiquidGlassBackground: View {
     let palette: (Color, Color, Color)
 
     var body: some View {
         GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
             ZStack {
                 Color(red: 9/255, green: 13/255, blue: 14/255)
-                Circle()
-                    .fill(palette.0.opacity(0.85))
-                    .frame(width: geo.size.width * 0.72, height: geo.size.width * 0.72)
-                    .blur(radius: 26)
-                    .offset(x: geo.size.width * 0.18, y: geo.size.height * 0.08)
-                Circle()
-                    .fill(palette.1.opacity(0.55))
-                    .frame(width: geo.size.width * 0.6, height: geo.size.width * 0.6)
-                    .blur(radius: 28)
-                    .offset(x: geo.size.width * 0.34, y: -geo.size.height * 0.28)
-                Circle()
-                    .fill(palette.2.opacity(0.32))
-                    .frame(width: geo.size.width * 0.45, height: geo.size.width * 0.45)
-                    .blur(radius: 24)
-                    .offset(x: -geo.size.width * 0.15, y: geo.size.height * 0.3)
+                AuroraBlob(
+                    color: palette.0.opacity(0.88),
+                    size: CGSize(width: w * 0.68, height: w * 0.54),
+                    from: CGSize(width: w * 0.24, height: h * 0.12),
+                    to: CGSize(width: -w * 0.20, height: -h * 0.28),
+                    rotation: 46, scaleTo: 1.28, duration: 4.2
+                )
+                AuroraBlob(
+                    color: palette.1.opacity(0.58),
+                    size: CGSize(width: w * 0.56, height: w * 0.44),
+                    from: CGSize(width: w * 0.40, height: -h * 0.32),
+                    to: CGSize(width: -w * 0.06, height: h * 0.22),
+                    rotation: -54, scaleTo: 0.84, duration: 5.6
+                )
+                AuroraBlob(
+                    color: palette.2.opacity(0.34),
+                    size: CGSize(width: w * 0.46, height: w * 0.36),
+                    from: CGSize(width: -w * 0.28, height: h * 0.28),
+                    to: CGSize(width: w * 0.26, height: -h * 0.10),
+                    rotation: 38, scaleTo: 1.32, duration: 3.6
+                )
             }
         }
         .background(Color(red: 9/255, green: 13/255, blue: 14/255))
+    }
+}
+
+/// 单团极光：在 from / to 两个形态之间来回流动（位移 + 旋转 + 呼吸缩放）。
+private struct AuroraBlob: View {
+    let color: Color
+    let size: CGSize
+    let from: CGSize
+    let to: CGSize
+    let rotation: Double
+    let scaleTo: CGFloat
+    let duration: Double
+    @State private var drift = false
+
+    var body: some View {
+        Ellipse()
+            .fill(color)
+            .frame(width: size.width, height: size.height)
+            .blur(radius: 26)
+            .scaleEffect(drift ? scaleTo : 1.0)
+            .rotationEffect(.degrees(drift ? rotation : 0))
+            .offset(x: drift ? to.width : from.width, y: drift ? to.height : from.height)
+            .animation(.easeInOut(duration: duration).repeatForever(autoreverses: true), value: drift)
+            .onAppear { drift = true }
     }
 }
