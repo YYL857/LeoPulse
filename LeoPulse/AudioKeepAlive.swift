@@ -185,11 +185,26 @@ final class AudioKeepAlive {
         return wavData(samples: chimeSamples(sampleRate: Double(rate)), sampleRate: rate)
     }
 
-    /// 循环告警音：四音提示音 + 约 2.05 秒静音间隔 = 2.6 秒一轮（由播放器循环，每 2.6 秒自动再响一次）。
+    /// 循环告警音：铃声式高频颤音（A6/E7 每 0.085 秒交替，响 0.95 秒）+ 0.55 秒静音，1.45 秒一轮；
+    /// 比四音提示更急促、更亮，在低音量下也更容易被注意到。由播放器自循环。
     private static func alertPatternWAV() -> Data {
         let rate = 22050
-        var samples = chimeSamples(sampleRate: Double(rate))
-        let total = Int(2.6 * Double(rate))
+        let trillDur = 0.95
+        let gap = 0.55
+        let total = Int(Double(rate) * (trillDur + gap))
+        let n = Int(Double(rate) * trillDur)
+        var samples: [Int16] = []
+        samples.reserveCapacity(total)
+        for i in 0..<n {
+            let t = Double(i) / Double(rate)
+            let seg = Int(t / 0.085)
+            let freq = seg % 2 == 0 ? 1760.0 : 2093.0
+            let attack = min(1.0, Double(i) / (Double(rate) * 0.005))
+            let fadeOut = min(1.0, Double(n - i) / (Double(rate) * 0.04))
+            let env = attack * fadeOut * 0.7
+            let v = (sin(2 * .pi * freq * t) + 0.35 * sin(4 * .pi * freq * t)) * env
+            samples.append(Int16(max(-1.0, min(1.0, v)) * 32767))
+        }
         if samples.count < total {
             samples.append(contentsOf: [Int16](repeating: 0, count: total - samples.count))
         }
