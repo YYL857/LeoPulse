@@ -14,6 +14,7 @@ struct ContentView: View {
     @State private var replyText = ""
     @State private var relayAddress = "ws://192.168.1.10:8765"
     @State private var showSettings = false
+    @State private var toast: String?
 
     private var contentState: TaskActivityAttributes.ContentState {
         TaskActivityAttributes.ContentState(
@@ -42,6 +43,19 @@ struct ContentView: View {
             .scrollIndicators(.hidden)
         }
         .preferredColorScheme(.light)
+        .overlay(alignment: .bottom) {
+            if let toast {
+                Text(toast)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(Theme.ink.opacity(0.92), in: Capsule())
+                    .padding(.bottom, 96)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    .allowsHitTesting(false)
+            }
+        }
         .onAppear(perform: wireRelay)
         .sheet(isPresented: $showSettings) {
             SettingsSheet(
@@ -95,12 +109,58 @@ struct ContentView: View {
 
     private var pickerRow: some View {
         HStack(spacing: 10) {
-            pill(icon: "waveform.path.ecg", iconDark: true, name: "WorkBuddy", chevron: "chevron.up.chevron.down")
-            pill(icon: "laptopcomputer", iconDark: false, name: "MacBook Air", chevron: "chevron.down")
+            Menu {
+                ForEach(Array(demoStates.enumerated()), id: \.offset) { _, item in
+                    Button {
+                        applyDemo(item.0)
+                    } label: {
+                        Label(item.1, systemImage: item.0.symbol)
+                    }
+                }
+            } label: {
+                pillLabel(icon: "waveform.path.ecg", iconDark: true, name: "WorkBuddy", chevron: "chevron.up.chevron.down")
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                showSettings = true
+            } label: {
+                pillLabel(icon: "laptopcomputer", iconDark: false, name: "MacBook Air", chevron: "chevron.up.chevron.down")
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel("PC 中继设置")
         }
     }
 
-    private func pill(icon: String, iconDark: Bool, name: String, chevron: String) -> some View {
+    private var demoStates: [(TaskStatus, String)] {
+        [(.running, "运行中"), (.waitingReply, "等回复"), (.waitingApproval, "等审批"), (.failed, "中断"), (.done, "完成")]
+    }
+
+    private func applyDemo(_ target: TaskStatus) {
+        detail = target.detailText
+        if !activity.isActive {
+            startedAt = Date()
+            waitingSince = target.needsAttention ? Date() : nil
+            status = target
+            activity.start(title: taskTitle, state: contentState)
+        } else {
+            updateState(target)
+        }
+        showToast("已切换到「" + target.label + "」")
+    }
+
+    private func showToast(_ text: String) {
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.8)) {
+            toast = text
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
+            withAnimation(.easeOut(duration: 0.25)) {
+                if toast == text { toast = nil }
+            }
+        }
+    }
+
+    private func pillLabel(icon: String, iconDark: Bool, name: String, chevron: String) -> some View {
         HStack(spacing: 8) {
             ZStack {
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -128,6 +188,7 @@ struct ContentView: View {
                 .overlay(Capsule(style: .continuous).stroke(Theme.hairline, lineWidth: 1))
                 .shadow(color: Color.black.opacity(0.10), radius: 10, x: 0, y: 6)
         )
+        .contentShape(Capsule(style: .continuous))
     }
 
     // MARK: 任务卡（压印纸张卡片）
@@ -328,19 +389,22 @@ struct ContentView: View {
     private func primaryAction() {
         switch status {
         case .running:
-            break
+            showToast("任务运行中，无需操作")
         case .waitingReply:
-            break
+            showToast("请在卡片输入框里输入回复")
         case .waitingApproval:
             relay.send(action: "approve")
             detail = "已批准，继续执行…"
             updateState(.running, keepDetail: true)
+            showToast("已批准执行")
         case .failed:
             relay.send(action: "reply", text: "重试")
             detail = "收到重试指令，正在恢复…"
             updateState(.running, keepDetail: true)
+            showToast("已发送重试")
         case .done:
             Task { await activity.end() }
+            showToast("已移除实时活动")
         }
     }
 
@@ -534,6 +598,15 @@ struct WaveformView: View {
     }
 }
 
+struct PressableStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .opacity(configuration.isPressed ? 0.82 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
 struct InkButton: View {
     let title: String
     let action: () -> Void
@@ -546,7 +619,7 @@ struct InkButton: View {
                 .frame(height: 44)
                 .background(Theme.ink, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
     }
 }
 
@@ -562,7 +635,7 @@ struct GhostButton: View {
                 .frame(height: 44)
                 .overlay(Capsule().stroke(Theme.ink.opacity(0.18), lineWidth: 1))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
     }
 }
 
