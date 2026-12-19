@@ -29,6 +29,8 @@ targets:
           - UIInterfaceOrientationPortrait
         NSSupportsLiveActivities: true
         NSSupportsLiveActivitiesFrequentUpdates: true
+        UIBackgroundModes:
+          - audio
         NSLocalNetworkUsageDescription: 用于在局域网内连接电脑端的任务状态中继。
         CFBundleURLTypes:
           - CFBundleURLName: com.yyl857.leopulse

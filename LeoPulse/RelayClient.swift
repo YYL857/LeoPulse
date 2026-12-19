@@ -51,6 +51,7 @@ final class RelayClient: ObservableObject {
                 } else {
                     self.isConnected = true
                     self.statusText = "已连接"
+                    AudioKeepAlive.shared.start()
                 }
             }
         }
@@ -59,6 +60,7 @@ final class RelayClient: ObservableObject {
 
     func disconnect() {
         autoReconnect = false
+        AudioKeepAlive.shared.stop()
         task?.cancel(with: .goingAway, reason: nil)
         task = nil
         session?.invalidateAndCancel()
@@ -102,6 +104,7 @@ final class RelayClient: ObservableObject {
                 case .success(let message):
                     self.isConnected = true
                     self.statusText = "已连接"
+                    AudioKeepAlive.shared.start()
                     switch message {
                     case .string(let text):
                         self.decode(text)
