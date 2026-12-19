@@ -90,8 +90,9 @@ struct TaskActivityWidget: Widget {
             } compactTrailing: {
                 Group {
                     if status.isTerminal {
-                        Image(systemName: status == .done ? "checkmark" : "xmark")
-                            .font(.system(size: 12, weight: .bold))
+                        // 左侧紧凑态已经有状态图标（完成=勾 / 中断=叹号），右侧改用文字，避免出现两个勾
+                        Text(status == .done ? "完成" : "中断")
+                            .font(.system(size: 12, weight: .semibold))
                     } else {
                         Text(context.state.startedAt, style: .timer)
                             .monospacedDigit()
