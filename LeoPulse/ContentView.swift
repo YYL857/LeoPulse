@@ -502,6 +502,12 @@ struct ContentView: View {
             // 实验：等待类状态期间暂停极光推帧，避免高频实时活动更新干扰锁屏通知展示
             let waitingNow = event.status == .waitingReply || event.status == .waitingApproval
             activity.setFlowPaused(waitingNow)
+            // 后台等待：通知落地后补几次实时活动刷新来点亮锁屏
+            if waitingNow && !isForeground {
+                activity.scheduleWakeUps()
+            } else {
+                activity.cancelWakeUps()
+            }
             let next = TaskActivityAttributes.ContentState(
                 status: event.status,
                 detail: detail,

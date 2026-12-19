@@ -93,6 +93,41 @@ final class LiveActivityController: ObservableObject {
         activityID = nil
     }
 
+    // MARK: - 等待期唤醒脉冲
+
+    private var wakeTimers: [DispatchSourceTimer] = []
+    private var wakeToggle = false
+
+    /// 中途观察：电脑端作答那一刻手机端唯一发生的事是「实时活动更新了一次」。
+    /// 因此等待通知提交后，隔一会儿补几次实时活动更新（1.8s / 6s / 14s），
+    /// 借系统刷新锁屏实时活动把屏幕点亮，让已经躺在锁屏上的等待通知被看到。
+    func scheduleWakeUps() {
+        cancelWakeUps()
+        for delay in [1.8, 6.0, 14.0] {
+            let t = DispatchSource.makeTimerSource(queue: .main)
+            t.schedule(deadline: .now() + delay)
+            t.setEventHandler { [weak self] in
+                Task { @MainActor in await self?.pulseWake() }
+            }
+            t.resume()
+            wakeTimers.append(t)
+        }
+    }
+
+    func cancelWakeUps() {
+        wakeTimers.forEach { $0.cancel() }
+        wakeTimers.removeAll()
+    }
+
+    private func pulseWake() async {
+        guard let activity, let latest = latestState else { return }
+        var s = latest
+        wakeToggle.toggle()
+        // 让内容有微小差异，确保系统真正应用这次更新（否则可能被当成无变化忽略）
+        s.phase = wakeToggle ? 0.0001 : 0.0002
+        await activity.update(ActivityContent(state: s, staleDate: nil))
+    }
+
     // MARK: - 极光流动推帧
 
     private func currentPhase() -> Double {
