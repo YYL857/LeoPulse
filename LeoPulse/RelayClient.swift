@@ -15,6 +15,9 @@ final class RelayClient: ObservableObject {
 
     private var task: URLSessionWebSocketTask?
     private var session: URLSession?
+    private var lastAddress: String?
+    private var autoReconnect = false
+    private var retryScheduled = false
 
     func connect(to address: String) {
         disconnect()
@@ -31,6 +34,8 @@ final class RelayClient: ObservableObject {
         session = s
         let t = s.webSocketTask(with: url)
         task = t
+        lastAddress = address
+        autoReconnect = true
         statusText = "连接中…"
         t.resume()
 
@@ -42,6 +47,7 @@ final class RelayClient: ObservableObject {
                     self.isConnected = false
                     self.statusText = "连接失败"
                     self.lastError = error.localizedDescription
+                    self.scheduleReconnect(for: t)
                 } else {
                     self.isConnected = true
                     self.statusText = "已连接"
@@ -52,12 +58,26 @@ final class RelayClient: ObservableObject {
     }
 
     func disconnect() {
+        autoReconnect = false
         task?.cancel(with: .goingAway, reason: nil)
         task = nil
         session?.invalidateAndCancel()
         session = nil
         isConnected = false
         statusText = "未连接"
+    }
+
+    /// 连接断开（例如 App 被系统挂起后恢复）时，自动重连，避免每次都要手动点连接
+    private func scheduleReconnect(for failedTask: URLSessionWebSocketTask) {
+        guard autoReconnect, !retryScheduled, let addr = lastAddress else { return }
+        retryScheduled = true
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard let self else { return }
+            self.retryScheduled = false
+            guard self.autoReconnect, self.lastAddress == addr, !self.isConnected else { return }
+            self.connect(to: addr)
+        }
     }
 
     /// 向 PC 回传交互指令：approve / reject / reply / stop
@@ -95,6 +115,7 @@ final class RelayClient: ObservableObject {
                     self.isConnected = false
                     self.statusText = "连接断开"
                     self.lastError = error.localizedDescription
+                    self.scheduleReconnect(for: task)
                 }
             }
         }
