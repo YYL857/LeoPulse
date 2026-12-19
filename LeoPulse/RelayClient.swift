@@ -96,6 +96,14 @@ final class RelayClient: ObservableObject {
         }
     }
 
+    /// 向中继回报本机诊断信息（写入中继日志，便于电脑端排查卡片/实时活动问题）
+    func sendDiag(_ text: String) {
+        guard let task else { return }
+        guard let data = try? JSONSerialization.data(withJSONObject: ["event": "diag", "text": text]),
+              let json = String(data: data, encoding: .utf8) else { return }
+        task.send(.string(json)) { _ in }
+    }
+
     private func listen(on task: URLSessionWebSocketTask) {
         task.receive { [weak self] result in
             Task { @MainActor in

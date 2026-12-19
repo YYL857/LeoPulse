@@ -14,6 +14,7 @@ struct ContentView: View {
     @State private var replyText = ""
     @AppStorage("relayAddress") private var relayAddress = ""
     @AppStorage("deviceName") private var deviceName = "我的电脑"
+    @Environment(\.scenePhase) private var scenePhase
     @State private var showSettings = false
     @State private var toast: String?
 
@@ -62,6 +63,12 @@ struct ContentView: View {
             wireRelay()
             if !relayAddress.isEmpty && !relay.isConnected {
                 relay.connect(to: relayAddress)
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // 回到前台时补建实时活动：iOS 不允许后台“新建”实时活动，只允许更新已有活动
+            if phase == .active {
+                ensureLiveActivity()
             }
         }
         .sheet(isPresented: $showSettings) {
@@ -432,6 +439,12 @@ struct ContentView: View {
         }
     }
 
+    private func ensureLiveActivity() {
+        guard relay.isConnected, !activity.isActive, activity.areActivitiesEnabled else { return }
+        activity.start(title: taskTitle, state: contentState)
+        relay.sendDiag("fg-ensure active=\(activity.isActive) err=\(activity.lastError ?? "-")")
+    }
+
     private func wireRelay() {
         relay.onState = { event in
             taskTitle = event.title
@@ -449,6 +462,7 @@ struct ContentView: View {
                 waitingSince: waitingSince,
                 device: deviceName
             )
+            let wasActive = activity.isActive
             if activity.isActive {
                 status = event.status
                 Task { await activity.update(state: next) }
@@ -457,6 +471,7 @@ struct ContentView: View {
                 status = event.status
                 activity.start(title: event.title, state: next)
             }
+            relay.sendDiag("rx \(event.status.rawValue) active=\(wasActive)->\(activity.isActive) err=\(activity.lastError ?? "-")")
         }
     }
 }

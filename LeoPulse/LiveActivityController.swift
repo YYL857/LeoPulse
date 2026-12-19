@@ -28,7 +28,7 @@ final class LiveActivityController: ObservableObject {
     /// 开始一条实时活动；若已有活动则先结束旧的。
     func start(title: String, state: TaskActivityAttributes.ContentState) {
         guard areActivitiesEnabled else {
-            lastError = "系统未开启实时活动（设置 → 远程壳 → 实时活动）"
+            lastError = "系统未开启实时活动（设置 → LeoPulse → 实时活动）"
             return
         }
         if let old = activity {
