@@ -87,6 +87,8 @@ struct ContentView: View {
             if phase == .active {
                 ensureLiveActivity()
                 NotificationManager.shared.refreshAuth()
+                // 回到前台能看到界面了，停止后台等待提醒
+                AudioKeepAlive.shared.stopAlertLoop()
             }
         }
         .onChange(of: status) { _, newStatus in
@@ -528,10 +530,13 @@ struct ContentView: View {
             }
             // 不分前后台一律提交通知：否则「何时该弹」多了一个分支，前台误判就直接漏弹
             let posted = NotificationManager.shared.notify(for: event.status, title: event.title, detail: detail)
-            // 后台等待类状态：本机再补一声提示音 + 震动，不依赖系统通知的亮屏/响铃，保证当下就能被提醒
+            // 后台等待类状态：启动连续提醒（提示音 + 连续震动，每 4 秒一次直到状态解除），
+            // 不依赖系统通知何时展示，保证从等待出现的第一秒起手机就持续有可感知反应
             var chimeInfo = ""
             if !isForeground && (event.status == .waitingReply || event.status == .waitingApproval) {
-                chimeInfo = AudioKeepAlive.shared.playChime()
+                chimeInfo = AudioKeepAlive.shared.startAlertLoop()
+            } else {
+                AudioKeepAlive.shared.stopAlertLoop()
             }
             let where_ = isForeground ? "fg" : "bg"
             relay.sendDiag("\(where_) \(event.status.rawValue) notify=\(posted) auth=\(NotificationManager.shared.authGranted) app=\(UIApplication.shared.applicationState.rawValue) \(chimeInfo)")

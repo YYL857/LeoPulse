@@ -42,12 +42,37 @@ final class AudioKeepAlive {
     }
 
     func stop() {
+        stopAlertLoop()
         player?.stop()
         player = nil
         chimePlayer?.stop()
         chimePlayer = nil
         isRunning = false
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    // MARK: - 等待类提醒（连续提示音 + 震动，直到状态解除）
+
+    private var alertTimer: Timer?
+
+    /// 等待回复/审批期间的持续提醒：立刻响一次，之后每 4 秒再响一次，
+    /// 直到收到新的状态、回到前台或断开连接。避免用户在电脑前忙着时错过首次提醒。
+    @discardableResult
+    func startAlertLoop() -> String {
+        let info = playChime()
+        if alertTimer == nil {
+            let t = Timer(timeInterval: 4.0, repeats: true) { [weak self] _ in
+                _ = self?.playChime()
+            }
+            RunLoop.main.add(t, forMode: .common)
+            alertTimer = t
+        }
+        return info + " loop=on"
+    }
+
+    func stopAlertLoop() {
+        alertTimer?.invalidate()
+        alertTimer = nil
     }
 
     /// 本机提示音 + 震动：不依赖系统通知的展示/亮屏，只要保活会话还在就能立刻出声、震动。
@@ -66,7 +91,11 @@ final class AudioKeepAlive {
         } catch {
             ok = false
         }
+        // 连续两下震动，比单下更容易被注意到
         AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
+            AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
+        }
         let vol = AVAudioSession.sharedInstance().outputVolume
         return "chime=\(ok) playing=\(playing) vol=\(String(format: "%.2f", vol))"
     }
@@ -99,19 +128,19 @@ final class AudioKeepAlive {
         return d
     }
 
-    /// 生成一段两音上行提示音（A5 → D6，约 0.3 秒）的 22.05kHz 16bit 单声道 WAV。
+    /// 生成一段更醒目的四音提示音（A5→E6→A5→E6，约 0.55 秒）的 22.05kHz 16bit 单声道 WAV。
     private static func chimeWAV() -> Data {
         let sampleRate = 22050
-        let notes: [(freq: Double, dur: Double)] = [(880.0, 0.12), (1174.66, 0.2)]
+        let notes: [(freq: Double, dur: Double)] = [(880.0, 0.11), (1318.51, 0.11), (880.0, 0.11), (1318.51, 0.24)]
         var samples: [Int16] = []
         for note in notes {
             let n = Int(Double(sampleRate) * note.dur)
             for i in 0..<n {
                 let t = Double(i) / Double(sampleRate)
-                let attack = min(1.0, Double(i) / (Double(sampleRate) * 0.008))
+                let attack = min(1.0, Double(i) / (Double(sampleRate) * 0.006))
                 let release = max(0.0, 1.0 - Double(i) / Double(n))
                 let env = attack * release
-                let v = sin(2 * .pi * note.freq * t) * 0.75 * env
+                let v = sin(2 * .pi * note.freq * t) * 0.94 * env
                 samples.append(Int16(max(-1.0, min(1.0, v)) * 32767))
             }
         }
