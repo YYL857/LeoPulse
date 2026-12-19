@@ -92,15 +92,25 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         }
         lastKey = key
         content.body = detail.isEmpty ? title : "\(title)\n\(detail)"
+        // 等待类通知标记为时效性（有该权限时会穿透专注/静默策略，没有权限时系统按普通通知处理）
+        if status == .waitingReply || status == .waitingApproval {
+            content.interruptionLevel = .timeSensitive
+        }
         let identifier = UUID().uuidString
-        let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
+        // 不用 trigger:nil（立即提交），改为 1 秒后由系统通知调度器投递：
+        // 走系统调度路径，避免后台常驻音频时“立即提交”类通知展示时机异常
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)
+        let request = UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)
         let rid = status.rawValue
         UNUserNotificationCenter.current().add(request) { [weak self] error in
             // 系统受理结果：err 非空说明提交被拒
             self?.diag("add-done \(rid) err=\(error?.localizedDescription ?? "-")")
-            UNUserNotificationCenter.current().getDeliveredNotifications { items in
-                let mine = items.filter { $0.request.identifier == identifier }.count
-                self?.diag("delivered total=\(items.count) mine=\(mine)")
+            // 1 秒后投递，2.6 秒后再查是否进了已送达队列
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) {
+                UNUserNotificationCenter.current().getDeliveredNotifications { items in
+                    let mine = items.filter { $0.request.identifier == identifier }.count
+                    self?.diag("delivered \(rid) total=\(items.count) mine=\(mine)")
+                }
             }
         }
         return true

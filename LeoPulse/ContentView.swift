@@ -494,8 +494,13 @@ struct ContentView: View {
             }
             // 不分前后台一律提交通知：否则「何时该弹」多了一个分支，前台误判就直接漏弹
             let posted = NotificationManager.shared.notify(for: event.status, title: event.title, detail: detail)
+            // 后台等待类状态：本机再补一声提示音，不依赖系统通知的亮屏/响铃，保证当下就能听到
+            var chimed = false
+            if !isForeground && (event.status == .waitingReply || event.status == .waitingApproval) {
+                chimed = AudioKeepAlive.shared.playChime()
+            }
             let where_ = isForeground ? "fg" : "bg"
-            relay.sendDiag("\(where_) \(event.status.rawValue) notify=\(posted) auth=\(NotificationManager.shared.authGranted) app=\(UIApplication.shared.applicationState.rawValue)")
+            relay.sendDiag("\(where_) \(event.status.rawValue) notify=\(posted) auth=\(NotificationManager.shared.authGranted) app=\(UIApplication.shared.applicationState.rawValue) chime=\(chimed)")
         }
     }
 }

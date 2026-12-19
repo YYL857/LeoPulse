@@ -9,6 +9,7 @@ final class AudioKeepAlive {
     static let shared = AudioKeepAlive()
 
     private var player: AVAudioPlayer?
+    private var chimePlayer: AVAudioPlayer?
     private(set) var isRunning = false
 
     private init() {
@@ -42,8 +43,26 @@ final class AudioKeepAlive {
     func stop() {
         player?.stop()
         player = nil
+        chimePlayer?.stop()
+        chimePlayer = nil
         isRunning = false
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    /// 本机提示音：不依赖系统通知的展示/亮屏，只要保活会话还在就能立刻出声。
+    /// 返回是否真的开始播放。
+    @discardableResult
+    func playChime() -> Bool {
+        do {
+            let p = try AVAudioPlayer(data: Self.chimeWAV())
+            p.volume = 1.0
+            p.prepareToPlay()
+            let ok = p.play()
+            chimePlayer = p
+            return ok
+        } catch {
+            return false
+        }
     }
 
     @objc private func handleInterruption(_ note: Notification) {
@@ -71,6 +90,38 @@ final class AudioKeepAlive {
         le32(UInt32(sampleRate)); le32(UInt32(sampleRate * 2)); le16(2); le16(16)
         append("data"); le32(UInt32(dataSize))
         d.append(Data(count: dataSize))
+        return d
+    }
+
+    /// 生成一段两音上行提示音（A5 → D6，约 0.3 秒）的 22.05kHz 16bit 单声道 WAV。
+    private static func chimeWAV() -> Data {
+        let sampleRate = 22050
+        let notes: [(freq: Double, dur: Double)] = [(880.0, 0.12), (1174.66, 0.2)]
+        var samples: [Int16] = []
+        for note in notes {
+            let n = Int(Double(sampleRate) * note.dur)
+            for i in 0..<n {
+                let t = Double(i) / Double(sampleRate)
+                let attack = min(1.0, Double(i) / (Double(sampleRate) * 0.008))
+                let release = max(0.0, 1.0 - Double(i) / Double(n))
+                let env = attack * release
+                let v = sin(2 * .pi * note.freq * t) * 0.75 * env
+                samples.append(Int16(max(-1.0, min(1.0, v)) * 32767))
+            }
+        }
+        let dataSize = samples.count * 2
+        var d = Data()
+        func append(_ s: String) { d.append(contentsOf: Array(s.utf8)) }
+        func le32(_ v: UInt32) { var x = v.littleEndian; withUnsafeBytes(of: &x) { d.append(contentsOf: $0) } }
+        func le16(_ v: UInt16) { var x = v.littleEndian; withUnsafeBytes(of: &x) { d.append(contentsOf: $0) } }
+        append("RIFF"); le32(UInt32(36 + dataSize)); append("WAVE")
+        append("fmt "); le32(16); le16(1); le16(1)
+        le32(UInt32(sampleRate)); le32(UInt32(sampleRate * 2)); le16(2); le16(16)
+        append("data"); le32(UInt32(dataSize))
+        for s in samples {
+            var x = s.littleEndian
+            withUnsafeBytes(of: &x) { d.append(contentsOf: $0) }
+        }
         return d
     }
 }
